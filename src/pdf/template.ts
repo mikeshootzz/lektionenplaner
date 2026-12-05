@@ -15,7 +15,7 @@ const repeat = (x: number, n: number) => Array.from({ length: n }, () => x)
 
 export const HEADER_FIELDS: Record<HeaderFieldName, HeaderField> = {
   thema: { xs: repeat(62, 3), yTop: 104, xMax: 390, maxLines: 3 },
-  ortDatumZeit: { xs: repeat(136, 4), yTop: 144, xMax: 277, maxLines: 4 },
+  ortDatumZeit: { xs: [143, 155, 151, 30], yTop: 144, xMax: 277, maxLines: 4 },
   dauer: { xs: repeat(314, 4), yTop: 144, xMax: 388, maxLines: 4 },
   zielsetzung: { xs: repeat(76, 4), yTop: 195, xMax: 390, maxLines: 4 },
   teilnehmer: { xs: repeat(77, 4), yTop: 235, xMax: 207, maxLines: 4 },
