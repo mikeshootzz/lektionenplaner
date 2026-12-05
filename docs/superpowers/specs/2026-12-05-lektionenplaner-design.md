@@ -8,7 +8,7 @@ A quick way to create Swiss Army lesson plans (Lektionsplan, form 10.095) digita
 
 Reference material in `templates/`:
 - `vorlage.pdf` — the blank official form (2 pages: page 1 header + start of table, page 2 table continuation). May be public; will be committed.
-- `Lektionenplan VENTILATOR.pdf` — handwritten example of a finished plan. Private; stays out of git.
+- the handwritten example plan (file in `templates/`) — handwritten example of a finished plan. Private; stays out of git.
 
 ## Goals
 
@@ -77,9 +77,9 @@ interface Block {
 Sketch of the editor:
 ```
 ┌ Lektionenplaner ─────────────── [Meine Pläne ▾] [Als Datei speichern] [PDF] ┐
-│ Thema: [A7, Ventilator        ]   Ort/Datum/Zeit: [KD GR 1, 07.12.26 1700]   │
+│ Thema: [Kartenlesen          ]   Ort/Datum/Zeit: [Theoriesaal, 01.01.27 0800]   │
 │ Dauer: 30' (auto)   Zielsetzung: [....................................]      │
-│ Teilnehmer: [11 AdA]   Ausrüstung/Material: [...........................]    │
+│ Teilnehmer: [12 Tn ]   Ausrüstung/Material: [...........................]    │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │ ⠿ [ 5'] Einführung          │ Ablauf:                │ Hinweise:  [✎ Skizze] │
 │                             │ - Thema, Ziel nennen   │ ┌──────────┐          │

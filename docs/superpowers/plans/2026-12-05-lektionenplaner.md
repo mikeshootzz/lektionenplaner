@@ -44,7 +44,7 @@ Table columns (both pages): zeit x 28.3–79.3, ablauf x 79.3–280.3, hinweise 
 ## Review Focus
 
 1. Text with characters outside WinAnsi (`→`, emoji, `≥`) — PDF still generates; `→` becomes `->`, others become `?`. Test in Task 3.
-2. A single word longer than the column (URLs, `Regl.53.096.08d-Anhang…` in the 104 pt Hinweise column) — hard-broken, never overflows the column. Test in Task 3.
+2. A single word longer than the column (URLs, long reference codes in the 104 pt Hinweise column) — hard-broken, never overflows the column. Test in Task 3.
 3. Header value longer than its box — cut to `maxLines`, last line ends with `…`, no overlap with the next field. Test in Task 5.
 4. Importing a corrupt or foreign JSON file — German error shown, stored plans untouched. Test in Task 1.
 5. Plan with zero blocks, block with only a drawing, block with `minutes: null` — PDF generates (1 page for zero blocks), no crash. Tests in Tasks 4 and 5.
@@ -194,7 +194,7 @@ for each block:
 
 **Files:**
 - Create: `src/pdf/render.ts`
-- Test: `src/pdf/render.test.ts`, fixture `src/pdf/fixtures/sample-plan.ts` (plan modeled on the Ventilator example: 5 blocks, one with a small generated PNG data URL as drawing)
+- Test: `src/pdf/render.test.ts`, fixture `src/pdf/fixtures/sample-plan.ts` (generic invented demo plan: 5 blocks, one with a small generated PNG data URL as drawing)
 
 **Interfaces:**
 - Consumes: Tasks 1, 3, 4.
@@ -211,7 +211,7 @@ Render steps: load template; keep page 0, for each extra layout page `copyPages(
   - empty plan (`createPlan()` with blocks removed) → 1 page (Review Focus 5).
   - plan text containing `→ 😀` renders without throwing (Review Focus 1).
   - `fitHeaderLines` with 500 chars into `thema` → 3 lines, last ends with `…`, every line width ≤ its allowed width (Review Focus 3).
-  - `pdfFileName({thema:'A7/Ventilator'})` → `Lektionsplan A7Ventilator.pdf`; empty thema → `Lektionsplan.pdf`.
+  - `pdfFileName({thema:'Karte/Kompass'})` → `Lektionsplan KarteKompass.pdf`; empty thema → `Lektionsplan.pdf`.
   - `analyzePlan` with a 60-line block → `oversized` contains its id.
 - [ ] **Step 2:** run → FAIL. **Step 3:** implement. **Step 4:** run → PASS.
 - [ ] **Step 5: Visual check.** Add `scripts/render-sample.ts` (run via `npx vite-node scripts/render-sample.ts`) writing `out/sample.pdf` (`out/` gitignored); `pdftoppm -png -r 80 out/sample.pdf out/sample`; open the PNGs and confirm values sit right of their labels, inside boxes, rows align with the column lines, drawing inside Hinweise column. Adjust `template.ts` numbers if off.
@@ -258,7 +258,7 @@ UI (German labels, layout per spec sketch):
 
 - [ ] **Step 1: Write failing tests** for `usePlanEditor` with `renderHook`: first mount creates and persists one plan; `dispatch(setField thema)` then advance timers 500 ms → `getPlan` shows new thema; `importFile` with invalid JSON sets `error` to the `PlanFileError` message and leaves `plans` unchanged (Review Focus 4).
 - [ ] **Step 2:** run → FAIL. **Step 3:** implement hook and components. **Step 4:** run → PASS; `npm run typecheck` clean.
-- [ ] **Step 5: Manual check** (`npm run dev`, browser): recreate the Ventilator plan — fill header, 5 blocks, reorder by drag, draw a sketch in two blocks, reload page (data persists), export JSON, delete plan, import JSON, `PDF erstellen`, open PDF and compare to `templates/Lektionenplan VENTILATOR.pdf`.
+- [ ] **Step 5: Manual check** (`npm run dev`, browser): recreate the handwritten example plan — fill header, 5 blocks, reorder by drag, draw a sketch in two blocks, reload page (data persists), export JSON, delete plan, import JSON, `PDF erstellen`, open PDF and compare to the handwritten example.
 - [ ] **Step 6:** Commit `feat: lesson plan editor ui`.
 
 ---

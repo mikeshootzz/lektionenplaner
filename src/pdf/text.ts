@@ -22,7 +22,7 @@ function isWinAnsi(ch: string): boolean {
 
 export function toWinAnsi(text: string): string {
   let out = ''
-  for (const ch of text) {
+  for (const ch of text.normalize('NFC').replace(/\r\n?/g, '\n')) {
     if (ch in REPLACEMENTS) out += REPLACEMENTS[ch]
     else out += isWinAnsi(ch) ? ch : '?'
   }

@@ -31,3 +31,12 @@ describe('wrapText', () => {
     expect(wrapText('aa bb', 40, bold, true)).toEqual(['aa', 'bb'])
   })
 })
+
+test('decomposed accents are composed instead of becoming ?', () => {
+  expect(toWinAnsi('Übung été')).toBe('Übung été')
+  expect(toWinAnsi('Übung')).toBe('Übung')
+})
+
+test('carriage returns are dropped', () => {
+  expect(toWinAnsi('a\r\nb\rc')).toBe('a\nb\nc')
+})

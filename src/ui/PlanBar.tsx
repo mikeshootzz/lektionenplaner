@@ -18,6 +18,11 @@ interface Props {
 
 const dateFormat = new Intl.DateTimeFormat('de-CH', { dateStyle: 'short' })
 
+function formatDate(iso: string): string {
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? '' : ` · ${dateFormat.format(date)}`
+}
+
 export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemove, onImport, onError }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -48,7 +53,8 @@ export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemov
       <select value={current.id} onChange={(e) => onOpen(e.target.value)} aria-label="Plan auswählen">
         {plans.map((p) => (
           <option key={p.id} value={p.id}>
-            {planLabel(p)} · {dateFormat.format(new Date(p.updatedAt))}
+            {planLabel(p)}
+            {formatDate(p.updatedAt)}
           </option>
         ))}
       </select>

@@ -51,7 +51,8 @@ export function prepareBlock(block: Block, measure: Measure, drawingSize: Size |
   if (title) {
     for (const text of wrapText(title, ablaufWidth, measure, true)) ablauf.push({ text, bold: true, indent: 0 })
   }
-  for (const line of parseAblauf(toWinAnsi(block.ablauf))) {
+  for (const parsed of parseAblauf(block.ablauf)) {
+    const line = { ...parsed, text: toWinAnsi(parsed.text) }
     if (!line.bullet) {
       for (const text of wrapText(line.text, ablaufWidth, measure)) ablauf.push({ text, bold: false, indent: 0 })
       continue
@@ -71,8 +72,10 @@ export function prepareBlock(block: Block, measure: Measure, drawingSize: Size |
   if (block.drawing && drawingSize) {
     const w = drawingSize.width * PX_TO_PT
     const h = drawingSize.height * PX_TO_PT
-    const scale = Math.min(1, hinweiseWidth / w, (NEXT_AREA_HEIGHT - 2 * padding) / h)
-    drawing = { width: w * scale, height: h * scale }
+    const maxHeight = NEXT_AREA_HEIGHT - 2 * padding
+    const scale = Math.min(1, hinweiseWidth / w, maxHeight / h)
+    // clamp: floating point can push h * scale one step above maxHeight
+    drawing = { width: Math.min(w * scale, hinweiseWidth), height: Math.min(h * scale, maxHeight) }
   }
 
   return {
@@ -137,7 +140,11 @@ export function layoutTable(blocks: PreparedBlock[]): { pages: PlacedRow[][]; ov
       const ablauf = b.ablauf.slice(ai, ai + maxLines)
       const hinweise = b.hinweise.slice(hi, hi + maxLines)
       let drawing: Size | null = null
-      if (!drawingPlaced && hi + hinweise.length === b.hinweise.length && hinweiseHeight(hinweise.length, b.drawing) <= avail) {
+      const hinweiseDone = hi + hinweise.length === b.hinweise.length
+      const fits = hinweiseHeight(hinweise.length, b.drawing) <= avail
+      // a drawing alone always goes onto a fresh page, so the split loop is guaranteed to end
+      const aloneOnFreshPage = cursor === nextArea.top && hinweise.length === 0
+      if (!drawingPlaced && hinweiseDone && (fits || aloneOnFreshPage)) {
         drawing = b.drawing
         drawingPlaced = true
       }

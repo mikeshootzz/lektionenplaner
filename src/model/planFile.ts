@@ -49,7 +49,8 @@ export function parsePlanFile(text: string): Plan {
   return {
     schemaVersion: 1,
     id: newId(),
-    updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : new Date().toISOString(),
+    updatedAt:
+      typeof p.updatedAt === 'string' && !Number.isNaN(Date.parse(p.updatedAt)) ? p.updatedAt : new Date().toISOString(),
     thema: str(p.thema),
     ortDatumZeit: str(p.ortDatumZeit),
     dauer,

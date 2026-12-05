@@ -115,3 +115,34 @@ describe('prepareBlock', () => {
     expect(p.ablauf[0].text).toBe('A -> B')
   })
 })
+
+describe('tall drawings', () => {
+  const maxDrawing = 560.6 - 73.9 - 2 * 3
+
+  test('a tall narrow drawing never exceeds the page table area', () => {
+    const p = prepareBlock({ ...createBlock(), drawing: 'data:image/png;base64,' }, m, { width: 100, height: 762 })
+    expect(p.drawing!.height).toBeLessThanOrEqual(maxDrawing)
+  })
+
+  test('every drawing size fits a page and layout places it', () => {
+    for (let height = 600; height <= 2000; height += 7) {
+      for (const width of [40, 100, 140, 300]) {
+        const p = prepareBlock({ ...createBlock(), hinweise: 'a\nb\nc', drawing: 'data:image/png;base64,' }, m, { width, height })
+        expect(p.drawing!.height).toBeLessThanOrEqual(maxDrawing)
+        const rows = layoutTable([p]).pages.flat()
+        expect(rows.filter((r) => r.drawing)).toHaveLength(1)
+      }
+    }
+  })
+})
+
+test('ablauf lines starting with an arrow are not bullets', () => {
+  const p = prepareBlock({ ...createBlock(), ablauf: 'Übung:\n→ Bezug ziehen\n- Punkt' }, m, null)
+  expect(p.ablauf.map((l) => l.text)).toEqual(['Übung:', '-> Bezug ziehen', '• Punkt'])
+})
+
+test('split places the drawing right after the hinweise, before the ablauf ends', () => {
+  const b: PreparedBlock = { id: 'x', zeit: '', ablauf: lines(60), hinweise: lines(2), drawing: { width: 100, height: 50 } }
+  const rows = layoutTable([b]).pages.flat()
+  expect(rows[0].drawing).not.toBeNull()
+})

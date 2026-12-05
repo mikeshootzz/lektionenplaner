@@ -36,10 +36,10 @@ describe('usePlanEditor', () => {
 
   test('autosaves changes', async () => {
     const { result } = await mounted()
-    act(() => result.current.dispatch({ type: 'setField', field: 'thema', value: 'Ventilator' }))
+    act(() => result.current.dispatch({ type: 'setField', field: 'thema', value: 'Kartenlesen' }))
     const id = result.current.current!.id
-    await waitFor(async () => expect((await getPlan(id))?.thema).toBe('Ventilator'), { timeout: 2000 })
-    expect(result.current.plans.find((p) => p.id === id)?.thema).toBe('Ventilator')
+    await waitFor(async () => expect((await getPlan(id))?.thema).toBe('Kartenlesen'), { timeout: 2000 })
+    expect(result.current.plans.find((p) => p.id === id)?.thema).toBe('Kartenlesen')
   })
 
   test('importing an invalid file sets an error and keeps plans', async () => {

@@ -62,7 +62,7 @@ describe('fitHeaderLines', () => {
 
 describe('pdfFileName', () => {
   test('strips characters not allowed in file names', () => {
-    expect(pdfFileName({ ...createPlan(), thema: 'A7/Ventilator' })).toBe('Lektionsplan A7Ventilator.pdf')
+    expect(pdfFileName({ ...createPlan(), thema: 'Karte/Kompass' })).toBe('Lektionsplan KarteKompass.pdf')
   })
   test('falls back without thema', () => {
     expect(pdfFileName(createPlan())).toBe('Lektionsplan.pdf')
