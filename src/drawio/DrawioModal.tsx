@@ -25,6 +25,10 @@ export function DrawioModal({ initial, onSave, onClose }: Props) {
 
   return (
     <div className="drawio-overlay">
+      <div className="drawio-bar">
+        <span>Skizze bearbeiten – mit „Speichern und beenden“ übernehmen</span>
+        <button onClick={onClose}>Abbrechen</button>
+      </div>
       <iframe ref={frame} className="drawio-frame" src={DRAWIO_URL} title="Skizze bearbeiten" />
     </div>
   )
