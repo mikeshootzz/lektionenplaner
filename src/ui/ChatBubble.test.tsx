@@ -1,0 +1,143 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { generatePlan, hasWebGPU, loadEngine } from '../ai/engine'
+import { GenerateError, type GeneratedPlan } from '../ai/generated'
+import { ChatBubble } from './ChatBubble'
+
+vi.mock('../ai/engine', () => ({
+  hasWebGPU: vi.fn(),
+  loadEngine: vi.fn(),
+  generatePlan: vi.fn(),
+}))
+
+const plan: GeneratedPlan = {
+  thema: 'Druckverband',
+  zielsetzung: 'Jeder Tn kann einen Druckverband anlegen',
+  teilnehmer: '16 Rekr',
+  material: '',
+  blocks: [
+    { minutes: 15, title: 'Einstieg', ablauf: 'A', hinweise: '' },
+    { minutes: 30, title: 'Üben', ablauf: 'B', hinweise: '' },
+  ],
+}
+
+beforeEach(() => {
+  vi.mocked(hasWebGPU).mockReturnValue(true)
+  vi.mocked(loadEngine).mockResolvedValue({} as Awaited<ReturnType<typeof loadEngine>>)
+  vi.mocked(generatePlan).mockResolvedValue(plan)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+async function openAndLoad() {
+  fireEvent.click(screen.getByLabelText('KI-Assistent öffnen'))
+  fireEvent.click(screen.getByRole('button', { name: 'Modell laden' }))
+  return screen.findByRole('textbox')
+}
+
+function send(box: HTMLElement, text: string) {
+  fireEvent.change(box, { target: { value: text } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+}
+
+describe('ChatBubble', () => {
+  test('without WebGPU shows the notice and no input', () => {
+    vi.mocked(hasWebGPU).mockReturnValue(false)
+    render(<ChatBubble onAccept={vi.fn()} />)
+    fireEvent.click(screen.getByLabelText('KI-Assistent öffnen'))
+    screen.getByText(/unterstützt WebGPU nicht/) // throws if missing (no jest-dom)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Modell laden' })).toBeNull()
+    expect(loadEngine).not.toHaveBeenCalled()
+  })
+
+  test('a failed model load shows the error and offers loading again', async () => {
+    vi.mocked(loadEngine).mockRejectedValueOnce(new Error('kein Speicher'))
+    render(<ChatBubble onAccept={vi.fn()} />)
+    fireEvent.click(screen.getByLabelText('KI-Assistent öffnen'))
+    fireEvent.click(screen.getByRole('button', { name: 'Modell laden' }))
+    await screen.findByText('Das Modell konnte nicht geladen werden: kein Speicher')
+    screen.getByRole('button', { name: 'Modell laden' })
+  })
+
+  test('load, ask, preview, Übernehmen', async () => {
+    const onAccept = vi.fn()
+    render(<ChatBubble onAccept={onAccept} />)
+    const box = await openAndLoad()
+    send(box, '45 min Druckverband')
+    expect(generatePlan).toHaveBeenCalledWith(
+      expect.anything(),
+      [{ role: 'user', text: '45 min Druckverband' }],
+      expect.any(AbortSignal),
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Übernehmen' }))
+    expect(onAccept).toHaveBeenCalledWith(plan)
+    screen.getByText("30' Üben")
+  })
+
+  test('Shift+Enter does not send', async () => {
+    render(<ChatBubble onAccept={vi.fn()} />)
+    const box = await openAndLoad()
+    fireEvent.change(box, { target: { value: 'A' } })
+    fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })
+    expect(generatePlan).not.toHaveBeenCalled()
+  })
+
+  test('follow-up sends the earlier plan as history', async () => {
+    render(<ChatBubble onAccept={vi.fn()} />)
+    const box = await openAndLoad()
+    send(box, '45 min Druckverband')
+    await screen.findByRole('button', { name: 'Übernehmen' })
+    send(box, 'länger üben')
+    await waitFor(() => expect(generatePlan).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(generatePlan).mock.calls[1][1]).toEqual([
+      { role: 'user', text: '45 min Druckverband' },
+      { role: 'assistant', plan },
+      { role: 'user', text: 'länger üben' },
+    ])
+  })
+
+  test('error is shown and excluded from history', async () => {
+    vi.mocked(generatePlan).mockRejectedValueOnce(
+      new GenerateError('Konnte keinen gültigen Plan erzeugen. Bitte nochmals versuchen.'),
+    )
+    render(<ChatBubble onAccept={vi.fn()} />)
+    const box = await openAndLoad()
+    send(box, 'A')
+    await screen.findByText('Konnte keinen gültigen Plan erzeugen. Bitte nochmals versuchen.')
+    send(box, 'B')
+    await waitFor(() => expect(generatePlan).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(generatePlan).mock.calls[1][1]).toEqual([
+      { role: 'user', text: 'A' },
+      { role: 'user', text: 'B' },
+    ])
+  })
+
+  test('Stopp aborts the running generation and frees the input', async () => {
+    vi.mocked(generatePlan).mockImplementationOnce(
+      (_engine, _history, signal) =>
+        new Promise((_, reject) => signal!.addEventListener('abort', () => reject(new GenerateError('Abgebrochen.')))),
+    )
+    render(<ChatBubble onAccept={vi.fn()} />)
+    const box = await openAndLoad()
+    send(box, 'A')
+    screen.getByText('Plan wird erstellt…')
+    expect((box as HTMLTextAreaElement).disabled).toBe(true)
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Stopp' })))
+    expect(vi.mocked(generatePlan).mock.calls[0][2]!.aborted).toBe(true)
+    await waitFor(() => expect((box as HTMLTextAreaElement).disabled).toBe(false))
+    expect(screen.queryByText('Plan wird erstellt…')).toBeNull()
+  })
+
+  test('closing the panel aborts the running generation', async () => {
+    vi.mocked(generatePlan).mockImplementationOnce(() => new Promise(() => {}))
+    render(<ChatBubble onAccept={vi.fn()} />)
+    const box = await openAndLoad()
+    send(box, 'A')
+    fireEvent.click(screen.getByLabelText('KI-Assistent schliessen'))
+    expect(vi.mocked(generatePlan).mock.calls[0][2]!.aborted).toBe(true)
+  })
+})

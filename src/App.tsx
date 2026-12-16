@@ -1,4 +1,5 @@
 import { BlockList } from './ui/BlockList'
+import { ChatBubble } from './ui/ChatBubble'
 import { HeaderForm } from './ui/HeaderForm'
 import { PlanBar } from './ui/PlanBar'
 import { usePlanEditor } from './ui/usePlanEditor'
@@ -33,6 +34,7 @@ export default function App() {
         <BlockList plan={current} dispatch={editor.dispatch} />
         <p className="note">Pläne werden nur in diesem Browser gespeichert. „Als Datei speichern“ für ein Backup.</p>
       </main>
+      <ChatBubble onAccept={editor.createFrom} />
     </div>
   )
 }

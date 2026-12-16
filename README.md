@@ -10,6 +10,8 @@ Einfacher Editor für Lektionspläne (Formular 10.095 der Schweizer Armee). Das 
 
 Alles läuft im Browser. Pläne werden nur lokal im Browser (IndexedDB) gespeichert und nie an einen Server geschickt. Skizzen werden mit draw.io (embed.diagrams.net) bearbeitet; die Daten gehen dabei nur zwischen App und Editor-Fenster hin und her.
 
+Der KI-Assistent läuft ebenfalls lokal im Browser (WebLLM). Einmalig wird nur das Modell (~3 GB, von Hugging Face) heruntergeladen; Eingaben und Pläne werden nicht übertragen.
+
 Backup oder Umzug auf ein anderes Gerät: „Als Datei speichern“ und dort „Datei öffnen“.
 
 ## Entwicklung
