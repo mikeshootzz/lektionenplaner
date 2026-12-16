@@ -140,7 +140,7 @@ If `LP_DATA_KEY` is lost, the server data is unreadable; devices still have thei
 
 **Account switching on one device:** after the first successful sync, the device remembers the account's `sub` (`/api/me` also returns `sub`) in `localStorage` (`lektionenplaner.syncSub`).
 - First login on a device (nothing remembered): local plans are merged into the account without asking. They are this person's plans.
-- Login with a different account than remembered: before any sync, ask: „Auf diesem Gerät sind Pläne eines anderen Kontos. In dein Konto übernehmen?“ Yes: merge as on first login. No: local plans and local tombstones are cleared, then the new account's plans are pulled.
+- Login with a different account than remembered: before any sync, ask: „Auf diesem Gerät sind Pläne eines anderen Kontos. In dein Konto übernehmen? (Abbrechen entfernt sie von diesem Gerät.)“ Yes: merge as on first login. No: local plans and local tombstones are cleared, then the new account's plans are pulled.
 - Logout first pushes pending changes (best effort), then stops syncing; local plans stay on the device and `syncSub` stays remembered.
 *(Builder's call.)*
 

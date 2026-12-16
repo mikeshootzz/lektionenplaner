@@ -28,7 +28,8 @@ const STATUS_LABEL = {
 
 function Account({ sync }: { sync: SyncHandle }) {
   if (sync.status === 'off') return null
-  if (sync.status === 'loggedOut') {
+  // No session in this tab yet (e.g. backend unreachable at start): nothing alarming, just „Anmelden“.
+  if (sync.status === 'loggedOut' || sync.userName === null) {
     return (
       <div className="account">
         <button onClick={() => sync.login()}>Anmelden</button>

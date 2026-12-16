@@ -18,7 +18,7 @@
 - Only these Go dependencies: `github.com/coreos/go-oidc/v3`, `golang.org/x/oauth2`, `modernc.org/sqlite`. No new npm dependencies.
 - Session cookie `lp_session`: host-only, `HttpOnly; Secure; SameSite=Lax; Path=/`, 30 days, HMAC-SHA256. Login-state cookie `lp_login`: same flags, 10 minutes.
 - Request body limit 25 MB. `updatedAt` more than 5 minutes in the future → 400.
-- UI copy is German: „Anmelden“, „Abmelden“, „Synchronisiert“, „Synchronisiere …“, „Offline“, „Sync-Fehler“, and the account-switch prompt „Auf diesem Gerät sind Pläne eines anderen Kontos. In dein Konto übernehmen?“
+- UI copy is German: „Anmelden“, „Abmelden“, „Synchronisiert“, „Synchronisiere …“, „Offline“, „Sync-Fehler“, and the account-switch prompt „Auf diesem Gerät sind Pläne eines anderen Kontos. In dein Konto übernehmen? (Abbrechen entfernt sie von diesem Gerät.)“
 - Frontend commands: `npm test`, `npm run typecheck`, `npm run lint`. Backend: `cd backend && go test ./... && go vet ./...`.
 
 ## Review Focus
@@ -478,7 +478,7 @@ UI:
 - otherwise: `userName`, a status label (`syncing` „Synchronisiere …“, `synced` „Synchronisiert“, `offline` „Offline“, `error` „Sync-Fehler“ with `title={error}`), button „Abmelden“ → `sync.logout()`. Status label is `role="status"`.
 - `App` note: when status is not `off` or `loggedOut`: „Pläne werden mit deinem Konto synchronisiert.“; otherwise the existing note.
 - `deploy.yml`: build step gets `env: VITE_API_URL: ${{ vars.API_URL }}`.
-- `useSync` wires `confirmAccountSwitch` to `window.confirm('Auf diesem Gerät sind Pläne eines anderen Kontos. In dein Konto übernehmen?')`.
+- `useSync` wires `confirmAccountSwitch` to `window.confirm('Auf diesem Gerät sind Pläne eines anderen Kontos. In dein Konto übernehmen? (Abbrechen entfernt sie von diesem Gerät.)')`.
 
 - [ ] **Step 1: Failing tests** in `App.test.tsx`:
 - `no login button without API URL` (env empty) → no „Anmelden“.

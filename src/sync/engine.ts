@@ -118,31 +118,39 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       upserted.push(plan)
     }
 
+    // A rejected plan (e.g. 413) must not block the others: remember it and go on.
+    let failed: SyncHttpError | null = null
     try {
       for (const action of planSync(local, tombstones, remote)) {
-        switch (action.kind) {
-          case 'push': {
-            const plan = byId.get(action.id)
-            if (plan && !(await putRemote(plan)).ok) await pull(action.id)
-            break
+        try {
+          switch (action.kind) {
+            case 'push': {
+              const plan = byId.get(action.id)
+              if (plan && !(await putRemote(plan)).ok) await pull(action.id)
+              break
+            }
+            case 'pull':
+              await pull(action.id)
+              break
+            case 'deleteLocal':
+              if (!(await unchanged(action.id))) break
+              await deletePlan(action.id)
+              deletedIds.push(action.id)
+              break
+            case 'pushDelete':
+              await deleteRemote(action.id, action.at)
+              await deleteTombstone(action.id)
+              break
+            case 'dropTombstone':
+              await deleteTombstone(action.id)
+              break
           }
-          case 'pull':
-            await pull(action.id)
-            break
-          case 'deleteLocal':
-            if (!(await unchanged(action.id))) break
-            await deletePlan(action.id)
-            deletedIds.push(action.id)
-            break
-          case 'pushDelete':
-            await deleteRemote(action.id, action.at)
-            await deleteTombstone(action.id)
-            break
-          case 'dropTombstone':
-            await deleteTombstone(action.id)
-            break
+        } catch (e) {
+          if (!(e instanceof SyncHttpError)) throw e
+          failed = e
         }
       }
+      if (failed) throw failed
     } finally {
       if (upserted.length > 0 || deletedIds.length > 0) deps.onChange({ upserted, deletedIds, reset: false })
     }
@@ -194,10 +202,15 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   }
 
   async function pushLocalEdit(plan: Plan): Promise<void> {
-    if (!apiUrl() || !loggedIn() || isStarterPlan(plan)) return
+    if (!apiUrl() || isStarterPlan(plan)) return
+    // After a failed request nothing else may retry (no online/visibility event): a save does, with everything.
+    if (state.status === 'offline' || state.status === 'error') return sync()
+    if (!loggedIn()) return
     try {
       const result = await putRemote(plan)
       if (result.ok) return pushed()
+      // The server already has exactly this version (echo of our own earlier write).
+      if (!result.current.deleted && Date.parse(result.current.updatedAt) === Date.parse(plan.updatedAt)) return pushed()
       // A newer save during the round-trip has its own pushLocalEdit call.
       if ((await getPlan(plan.id))?.updatedAt !== plan.updatedAt) return
       const remoteTime = Date.parse(result.current.updatedAt)

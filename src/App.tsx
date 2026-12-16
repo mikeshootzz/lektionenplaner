@@ -35,7 +35,7 @@ export default function App() {
         <HeaderForm plan={current} dispatch={editor.dispatch} />
         <BlockList plan={current} dispatch={editor.dispatch} />
         <p className="note">
-          {editor.sync.status === 'off' || editor.sync.status === 'loggedOut'
+          {editor.sync.userName === null
             ? 'Pläne werden nur in diesem Browser gespeichert. „Als Datei speichern“ für ein Backup.'
             : 'Pläne werden mit deinem Konto synchronisiert.'}
         </p>

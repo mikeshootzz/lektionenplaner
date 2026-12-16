@@ -66,7 +66,10 @@ test('app loads when backend unreachable', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')))
   render(<App />)
   await screen.findByText('PDF erstellen', {}, { timeout: 3000 })
-  expect(await screen.findByText('Offline')).toBeTruthy()
+  expect(await screen.findByRole('button', { name: 'Anmelden' })).toBeTruthy()
+  expect(screen.queryByText('Offline')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Abmelden' })).toBeNull()
+  screen.getByText(/nur in diesem Browser gespeichert/)
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
@@ -82,4 +85,19 @@ test('shows name and status when logged in', async () => {
   expect(await screen.findByText('Mike')).toBeTruthy()
   expect((await screen.findByText('Synchronisiert')).getAttribute('role')).toBe('status')
   screen.getByRole('button', { name: 'Abmelden' })
+})
+
+test('shows offline once a session exists in this tab', async () => {
+  let up = true
+  stubApi((path) => {
+    if (!up) throw new TypeError('network')
+    return path.startsWith('/api/me') ? json({ sub: 'u1', name: 'Mike' }) : json([])
+  })
+  render(<App />)
+  await screen.findByText('Synchronisiert')
+  up = false
+  window.dispatchEvent(new Event('online'))
+  expect(await screen.findByText('Offline')).toBeTruthy()
+  screen.getByRole('button', { name: 'Abmelden' })
+  screen.getByText(/mit deinem Konto synchronisiert/)
 })

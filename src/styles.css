@@ -525,8 +525,7 @@ main {
     grid-template-areas:
       'brand theme pdf'
       'select select select'
-      'actions actions actions'
-      'account account account';
+      'actions actions actions';
     gap: 0.5rem;
     padding-top: max(0.6rem, env(safe-area-inset-top));
   }
@@ -549,8 +548,9 @@ main {
     width: 100%;
   }
 
+  /* Own row only when rendered (sync on): no empty grid row and gap otherwise. */
   .account {
-    grid-area: account;
+    grid-column: 1 / -1;
   }
 
   .plan-actions {

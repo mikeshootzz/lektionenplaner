@@ -10,7 +10,7 @@ export interface SyncHandle extends SyncState {
   recordDelete(id: string): void
 }
 
-const SWITCH_PROMPT = 'Auf diesem Gerät sind Pläne eines anderen Kontos. In dein Konto übernehmen?'
+const SWITCH_PROMPT = 'Auf diesem Gerät sind Pläne eines anderen Kontos. In dein Konto übernehmen? (Abbrechen entfernt sie von diesem Gerät.)'
 
 export function useSync(deps: Omit<SyncEngineDeps, 'onState' | 'confirmAccountSwitch'>, ready: boolean): SyncHandle {
   const [state, setState] = useState<SyncState>({ status: 'off', userName: null, error: null })
