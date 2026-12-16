@@ -3,13 +3,16 @@ import { createPlan, type Plan } from '../model/plan'
 import {
   clearPlans,
   clearTombstones,
+  deletePlan,
   getPlan,
   getSyncSub,
   listPlans,
   listTombstones,
   savePlan,
+  saveTombstone,
   setSyncSub,
 } from '../storage/planStore'
+import * as store from '../storage/planStore'
 import * as api from './api'
 import { LoggedOutError, OfflineError, SyncHttpError } from './api'
 import { createSyncEngine, type SyncEngineDeps, type SyncState } from './engine'
@@ -25,6 +28,11 @@ vi.mock('./api', async (importOriginal) => {
     deleteRemote: vi.fn(),
     postLogout: vi.fn(),
   }
+})
+
+vi.mock('../storage/planStore', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../storage/planStore')>()
+  return { ...actual, saveTombstone: vi.fn(actual.saveTombstone) }
 })
 
 const m = vi.mocked(api)
@@ -311,6 +319,128 @@ describe('sync engine', () => {
     await engine.start()
     await engine.pushLocalEdit(starter)
     expect(m.putRemote).not.toHaveBeenCalled()
+  })
+
+  it('pull does not overwrite a plan saved during the sync', async () => {
+    await savePlan(plan('p1', T1, 'alt'))
+    const edited = plan('p1', '2026-03-01T00:00:00.000Z', 'lokal neu')
+    m.listRemote.mockResolvedValue([meta(plan('p1', T2))])
+    m.getRemote.mockImplementation(async () => {
+      await savePlan(edited)
+      return plan('p1', T2, 'remote')
+    })
+    const { deps } = makeDeps()
+    await createSyncEngine(deps).start()
+    expect(await getPlan('p1')).toEqual(edited)
+    expect(deps.onChange).not.toHaveBeenCalled()
+  })
+
+  it('pull skips a plan opened with a pending edit during the sync', async () => {
+    const local = plan('p1', T1, 'alt')
+    await savePlan(local)
+    let pending: Plan | null = null
+    m.listRemote.mockResolvedValue([meta(plan('p1', T2))])
+    m.getRemote.mockImplementation(async () => {
+      pending = local
+      return plan('p1', T2, 'remote')
+    })
+    const { deps } = makeDeps({ getPending: () => pending })
+    await createSyncEngine(deps).start()
+    expect(await getPlan('p1')).toEqual(local)
+  })
+
+  it('pull does not resurrect a plan deleted during the sync', async () => {
+    await savePlan(plan('p1', T1))
+    m.listRemote.mockResolvedValue([meta(plan('p1', T2))])
+    m.getRemote.mockImplementation(async () => {
+      await deletePlan('p1')
+      await saveTombstone({ id: 'p1', deletedAt: new Date().toISOString() })
+      return plan('p1', T2)
+    })
+    const { deps } = makeDeps()
+    await createSyncEngine(deps).start()
+    expect(await getPlan('p1')).toBeUndefined()
+    expect((await listTombstones()).map((t) => t.id)).toEqual(['p1'])
+  })
+
+  it('pull still restores a plan whose tombstone is older than the remote edit', async () => {
+    await saveTombstone({ id: 'p1', deletedAt: T1 })
+    const remote = plan('p1', T2)
+    m.listRemote.mockResolvedValue([meta(remote)])
+    m.getRemote.mockResolvedValue(remote)
+    const { deps } = makeDeps()
+    await createSyncEngine(deps).start()
+    expect(await getPlan('p1')).toEqual(remote)
+    expect(await listTombstones()).toEqual([])
+  })
+
+  it('remote deletion does not remove the open plan with a pending edit', async () => {
+    const local = plan('p1', T1)
+    await savePlan(local)
+    m.listRemote.mockResolvedValue([{ id: 'p1', updatedAt: T2, deleted: true }])
+    const { deps } = makeDeps({ getPending: () => local })
+    await createSyncEngine(deps).start()
+    expect(await getPlan('p1')).toEqual(local)
+    expect(deps.onChange).not.toHaveBeenCalled()
+  })
+
+  it('remote deletion does not remove a plan edited during the sync', async () => {
+    await savePlan(plan('p0', T1))
+    await savePlan(plan('p1', T1))
+    const edited = plan('p1', '2026-03-01T00:00:00.000Z', 'neu')
+    const remoteP0 = plan('p0', T2)
+    m.listRemote.mockResolvedValue([meta(remoteP0), { id: 'p1', updatedAt: T2, deleted: true }])
+    m.getRemote.mockImplementation(async () => {
+      await savePlan(edited)
+      return remoteP0
+    })
+    const { deps } = makeDeps()
+    await createSyncEngine(deps).start()
+    expect(await getPlan('p1')).toEqual(edited)
+    expect(deps.onChange).toHaveBeenCalledWith({ upserted: [remoteP0], deletedIds: [], reset: false })
+  })
+
+  it('409 restamp does not clobber a newer local save', async () => {
+    const { deps } = makeDeps()
+    const engine = createSyncEngine(deps)
+    await engine.start()
+    const p = plan('p1', T1)
+    const newer = plan('p1', T2, 'neuer')
+    await savePlan(p)
+    m.putRemote.mockImplementationOnce(async () => {
+      await savePlan(newer)
+      return { ok: false, current: { id: 'p1', updatedAt: T2, deleted: false } }
+    })
+    await engine.pushLocalEdit(p)
+    expect(m.putRemote).toHaveBeenCalledTimes(1)
+    expect(await getPlan('p1')).toEqual(newer)
+    expect(deps.onChange).not.toHaveBeenCalled()
+  })
+
+  it('recordDelete reports an IndexedDB failure as error', async () => {
+    const { deps, last } = makeDeps()
+    const engine = createSyncEngine(deps)
+    await engine.start()
+    vi.mocked(store.saveTombstone).mockRejectedValueOnce(new Error('quota'))
+    await expect(engine.recordDelete('p1')).resolves.toBeUndefined()
+    expect(last()).toEqual({ status: 'error', userName: 'Anna', error: 'quota' })
+    expect(m.deleteRemote).not.toHaveBeenCalled()
+  })
+
+  it('a successful push clears an error status', async () => {
+    await savePlan(plan('p1', T1))
+    m.putRemote.mockRejectedValueOnce(new SyncHttpError(413))
+    const { deps, last } = makeDeps()
+    const engine = createSyncEngine(deps)
+    await engine.start()
+    expect(last().status).toBe('error')
+    await engine.pushLocalEdit(plan('p2', T2))
+    expect(last()).toEqual({ status: 'synced', userName: 'Anna', error: null })
+    m.putRemote.mockRejectedValueOnce(new SyncHttpError(413))
+    await engine.pushLocalEdit(plan('p2', T2))
+    expect(last().status).toBe('error')
+    await engine.recordDelete('p3')
+    expect(last().status).toBe('synced')
   })
 
   it('logout syncs, posts logout and reports loggedOut', async () => {

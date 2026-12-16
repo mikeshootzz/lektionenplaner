@@ -4,6 +4,7 @@ import {
   clearTombstones,
   deletePlan,
   deleteTombstone,
+  getPlan,
   getSyncSub,
   listPlans,
   listTombstones,
@@ -95,14 +96,24 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   async function fullSync(): Promise<void> {
     const [remote, local, tombstones] = await Promise.all([listRemote(), listPlans(), listTombstones()])
     const byId = new Map(local.map((p) => [p.id, p]))
-    const pendingId = deps.getPending()?.id
+    const tombById = new Map(tombstones.map((t) => [t.id, t]))
     const upserted: Plan[] = []
     const deletedIds: string[] = []
 
+    // The user may edit, open or delete a plan while the sync awaits the network:
+    // only write when the plan is not open with a pending edit and its local state
+    // (plan and tombstone) is still what planSync decided on.
+    async function unchanged(id: string): Promise<boolean> {
+      if (id === deps.getPending()?.id) return false
+      const [plan, tombs] = await Promise.all([getPlan(id), listTombstones()])
+      const tomb = tombs.find((t) => t.id === id)
+      return plan?.updatedAt === byId.get(id)?.updatedAt && tomb?.deletedAt === tombById.get(id)?.deletedAt
+    }
+
     async function pull(id: string): Promise<void> {
-      if (id === pendingId) return
+      if (id === deps.getPending()?.id) return
       const plan = await getRemote(id)
-      if (!plan) return
+      if (!plan || !(await unchanged(id))) return
       await savePlan(plan)
       upserted.push(plan)
     }
@@ -119,6 +130,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
             await pull(action.id)
             break
           case 'deleteLocal':
+            if (!(await unchanged(action.id))) break
             await deletePlan(action.id)
             deletedIds.push(action.id)
             break
@@ -176,17 +188,24 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     await sync()
   }
 
+  // A successful single write clears an earlier error.
+  function pushed(): void {
+    if (state.status === 'error') setState({ status: 'synced', error: null })
+  }
+
   async function pushLocalEdit(plan: Plan): Promise<void> {
     if (!apiUrl() || !loggedIn() || isStarterPlan(plan)) return
     try {
       const result = await putRemote(plan)
-      if (result.ok) return
+      if (result.ok) return pushed()
+      // A newer save during the round-trip has its own pushLocalEdit call.
+      if ((await getPlan(plan.id))?.updatedAt !== plan.updatedAt) return
       const remoteTime = Date.parse(result.current.updatedAt)
       const time = Number.isFinite(remoteTime) ? Math.max(Date.now(), remoteTime + 1) : Date.now()
       const restamped = { ...plan, updatedAt: new Date(time).toISOString() }
       await savePlan(restamped)
       deps.onChange({ upserted: [restamped], deletedIds: [], reset: false })
-      await putRemote(restamped)
+      if ((await putRemote(restamped)).ok) pushed()
     } catch (e) {
       fail(e)
     }
@@ -195,11 +214,17 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   async function recordDelete(id: string): Promise<void> {
     if (!apiUrl()) return
     const tombstone = { id, deletedAt: new Date().toISOString() }
-    await saveTombstone(tombstone)
+    try {
+      await saveTombstone(tombstone)
+    } catch (e) {
+      fail(e)
+      return
+    }
     if (!loggedIn()) return
     try {
       await deleteRemote(id, tombstone.deletedAt)
       await deleteTombstone(id)
+      pushed()
     } catch (e) {
       fail(e)
     }
