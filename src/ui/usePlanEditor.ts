@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { toPlan, type GeneratedPlan } from '../ai/generated'
 import { createPlan, newId, type Plan } from '../model/plan'
 import { parsePlanFile, PlanFileError } from '../model/planFile'
 import { planReducer, type PlanAction } from '../model/planReducer'
@@ -91,6 +92,8 @@ export function usePlanEditor() {
 
   const create = useCallback(() => addAndShow(createPlan()), [addAndShow])
 
+  const createFrom = useCallback((generated: GeneratedPlan) => addAndShow(toPlan(generated)), [addAndShow])
+
   const duplicate = useCallback(async () => {
     if (!current) return
     const copy: Plan = {
@@ -132,5 +135,5 @@ export function usePlanEditor() {
     [addAndShow],
   )
 
-  return { plans, current, dispatch, open, create, duplicate, remove, importFile, error, setError }
+  return { plans, current, dispatch, open, create, createFrom, duplicate, remove, importFile, error, setError }
 }

@@ -85,4 +85,24 @@ describe('usePlanEditor', () => {
     await act(() => result.current.remove(id))
     expect(result.current.plans.map((p) => p.id)).toContain(id)
   })
+
+  test('createFrom adds and opens a new plan, leaving the current one untouched', async () => {
+    const { result } = await mounted()
+    const before = result.current.current!
+    await waitFor(async () => expect(await getPlan(before.id)).toEqual(before))
+    await act(() =>
+      result.current.createFrom({
+        thema: 'KI',
+        zielsetzung: '',
+        teilnehmer: '',
+        material: '',
+        blocks: [{ minutes: 10, title: 'Einstieg', ablauf: 'A', hinweise: '' }],
+      }),
+    )
+    expect(result.current.current!.thema).toBe('KI')
+    expect(result.current.current!.id).not.toBe(before.id)
+    expect(result.current.plans).toHaveLength(2)
+    expect(await getPlan(result.current.current!.id)).toMatchObject({ thema: 'KI' })
+    expect(await getPlan(before.id)).toEqual(before)
+  })
 })
