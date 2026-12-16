@@ -14,7 +14,7 @@ const valid = {
 }
 
 /** Answers each create() call with the next string from `answers`, streamed in two chunks. */
-function fakeEngine(answers: string[], duringStream?: () => void) {
+function fakeEngine(answers: string[], duringStream?: () => void, finishReason = 'stop') {
   const calls: Record<string, unknown>[] = []
   return {
     calls,
@@ -27,7 +27,7 @@ function fakeEngine(answers: string[], duringStream?: () => void) {
           return (async function* () {
             yield { choices: [{ delta: { content: answer.slice(0, 5) } }] }
             duringStream?.()
-            yield { choices: [{ delta: { content: answer.slice(5) } }] }
+            yield { choices: [{ delta: { content: answer.slice(5) }, finish_reason: finishReason }] }
           })()
         },
       },
@@ -39,7 +39,42 @@ function fakeEngine(answers: string[], duringStream?: () => void) {
 const asEngine = (f: ReturnType<typeof fakeEngine>) => f as unknown as Parameters<typeof generatePlan>[0]
 
 describe('generatePlan', () => {
-  test('sends system prompt and history as messages, assistant turns as JSON', async () => {
+  test('sends only the latest plan and the latest request, to stay inside the context window (review #3)', async () => {
+    const fake = fakeEngine([JSON.stringify(valid)])
+    const older = { ...valid, thema: 'Alt' }
+    await generatePlan(asEngine(fake), [
+      { role: 'user', text: '45 min A' },
+      { role: 'assistant', plan: older },
+      { role: 'user', text: 'B' },
+      { role: 'assistant', plan: valid },
+      { role: 'user', text: 'C' },
+    ])
+    expect(fake.calls[0].messages).toEqual([
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'assistant', content: JSON.stringify(valid) },
+      { role: 'user', content: 'C' },
+    ])
+  })
+
+  test('a cut-off answer is not retried (review #4)', async () => {
+    const fake = fakeEngine(['{"thema": "abgeschnit'], undefined, 'length')
+    await expect(generatePlan(asEngine(fake), [{ role: 'user', text: 'A' }])).rejects.toThrow(
+      'Der Plan wurde zu lang. Bitte weniger Blöcke oder kürzere Beschreibung verlangen.',
+    )
+    expect(fake.calls).toHaveLength(1)
+  })
+
+  test('engine errors become a German GenerateError (review #3)', async () => {
+    const fake = fakeEngine([])
+    fake.chat.completions.create = async () => {
+      throw new Error('ContextWindowSizeExceededError: prompt too long')
+    }
+    await expect(generatePlan(asEngine(fake), [{ role: 'user', text: 'A' }])).rejects.toThrow(
+      'Fehler im KI-Modell: ContextWindowSizeExceededError: prompt too long',
+    )
+  })
+
+  test('sends system prompt, the previous plan as JSON and the request', async () => {
     const fake = fakeEngine([JSON.stringify(valid)])
     await generatePlan(asEngine(fake), [
       { role: 'user', text: '45 min A' },
@@ -48,11 +83,10 @@ describe('generatePlan', () => {
     ])
     expect(fake.calls[0].messages).toEqual([
       { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user', content: '45 min A' },
       { role: 'assistant', content: JSON.stringify(valid) },
       { role: 'user', content: 'länger üben' },
     ])
-    expect(fake.calls[0]).toMatchObject({ temperature: 0.4, max_tokens: 2000, stream: true })
+    expect(fake.calls[0]).toMatchObject({ temperature: 0.4, max_tokens: 1500, stream: true })
     expect(fake.calls[0].response_format).toMatchObject({ type: 'json_object' })
   })
 

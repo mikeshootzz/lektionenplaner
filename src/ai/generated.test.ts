@@ -83,6 +83,24 @@ test('targetMinutesFrom', () => {
   expect(targetMinutesFrom(['45 min', 'mach daraus 60 Minuten'])).toBe(60)
 })
 
+test('targetMinutesFrom ignores phase durations in follow-ups (review #1)', () => {
+  expect(targetMinutesFrom(['45 min Druckverband', 'Einstieg nur 3 min'])).toBe(45)
+  expect(targetMinutesFrom(['Einstieg 5 min, Vormachen 10 min, Üben 25 min, Kontrolle 5 min'])).toBeNull()
+  expect(targetMinutesFrom(['45 min Druckverband', 'Einstieg 5 min, Üben 25 min'])).toBe(45)
+})
+
+test('targetMinutesFrom handles Swiss numbers and times (review #2)', () => {
+  expect(targetMinutesFrom(["Distanz 1'000 m, 45 min"])).toBe(45)
+  expect(targetMinutesFrom(['Dienstag 13.30 h, 45 min'])).toBe(45)
+  expect(targetMinutesFrom(['0800 h Antreten'])).toBeNull()
+  expect(targetMinutesFrom(['1 Stunde 30 min Theorie'])).toBe(90)
+})
+
+test('scaling is skipped when it would leave a block below 1 minute', () => {
+  const five = { ...valid, blocks: Array.from({ length: 5 }, () => valid.blocks[0]) }
+  expect(parseGenerated(JSON.stringify(five), 3).blocks.map((b) => b.minutes)).toEqual([10, 10, 10, 10, 10])
+})
+
 test('toPlan creates a fresh plan', () => {
   const p = toPlan(parseGenerated(raw, null))
   expect(p).toMatchObject({ schemaVersion: 1, thema: 'Druckverband', ortDatumZeit: '', dauer: null })

@@ -73,9 +73,39 @@ describe('ChatBubble', () => {
       [{ role: 'user', text: '45 min Druckverband' }],
       expect.any(AbortSignal),
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Übernehmen' }))
-    expect(onAccept).toHaveBeenCalledWith(plan)
+    const acceptButton = await screen.findByRole('button', { name: 'Übernehmen' })
     screen.getByText("30' Üben")
+    fireEvent.click(acceptButton)
+    expect(onAccept).toHaveBeenCalledWith(plan)
+    // review #6: panel closes so the new plan is visible and cannot be accepted twice
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(screen.getByLabelText('KI-Assistent öffnen'))
+  })
+
+  test('a failing Übernehmen shows an error and keeps the panel open (review #6)', async () => {
+    const onAccept = vi.fn().mockRejectedValue(new Error('QuotaExceededError'))
+    render(<ChatBubble onAccept={onAccept} />)
+    const box = await openAndLoad()
+    send(box, 'A')
+    fireEvent.click(await screen.findByRole('button', { name: 'Übernehmen' }))
+    await screen.findByText('Plan konnte nicht gespeichert werden: QuotaExceededError')
+    screen.getByRole('dialog')
+  })
+
+  test('focus moves into the panel, Escape closes it and focus returns to the button (review #7)', async () => {
+    render(<ChatBubble onAccept={vi.fn()} />)
+    fireEvent.click(screen.getByLabelText('KI-Assistent öffnen'))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Modell laden' }))
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByLabelText('KI-Assistent öffnen'))
+  })
+
+  test('the busy row is a live status (review #7)', async () => {
+    vi.mocked(generatePlan).mockImplementationOnce(() => new Promise(() => {}))
+    render(<ChatBubble onAccept={vi.fn()} />)
+    send(await openAndLoad(), 'A')
+    expect(screen.getByRole('status').textContent).toContain('Plan wird erstellt…')
   })
 
   test('Shift+Enter does not send', async () => {

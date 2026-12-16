@@ -33,6 +33,21 @@ export function ChatBubble({ onAccept }: { onAccept: (g: GeneratedPlan) => Promi
   const engine = useRef<Engine | null>(null)
   const controller = useRef<AbortController | null>(null)
   const list = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLElement>(null)
+  const fab = useRef<HTMLButtonElement>(null)
+  const wasOpen = useRef(false)
+  const accepting = useRef(false)
+
+  useEffect(() => {
+    if (open) {
+      const target = ['textarea', '.chat-info button', '.chat-close']
+        .map((sel) => panel.current?.querySelector<HTMLElement>(sel))
+        .find(Boolean)
+      target?.focus()
+    }
+    else if (wasOpen.current) fab.current?.focus()
+    wasOpen.current = open
+  }, [open, loadState])
 
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight
@@ -75,16 +90,38 @@ export function ChatBubble({ onAccept }: { onAccept: (g: GeneratedPlan) => Promi
     setOpen(false)
   }
 
+  async function accept(plan: GeneratedPlan) {
+    if (accepting.current) return
+    accepting.current = true
+    try {
+      await onAccept(plan)
+      close()
+    } catch (e) {
+      const text = `Plan konnte nicht gespeichert werden: ${e instanceof Error ? e.message : String(e)}`
+      setMessages((ms) => [...ms, { role: 'error', text }])
+    } finally {
+      accepting.current = false
+    }
+  }
+
   if (!open) {
     return (
-      <button className="chat-fab" aria-label="KI-Assistent öffnen" onClick={() => setOpen(true)}>
+      <button ref={fab} className="chat-fab" aria-label="KI-Assistent öffnen" onClick={() => setOpen(true)}>
         <span aria-hidden="true">✦</span>
       </button>
     )
   }
 
   return (
-    <section className="chat-panel" role="dialog" aria-label="KI-Assistent">
+    <section
+      ref={panel}
+      className="chat-panel"
+      role="dialog"
+      aria-label="KI-Assistent"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') close()
+      }}
+    >
       <header className="chat-head">
         <strong>KI-Assistent</strong>
         <button className="chat-close" aria-label="KI-Assistent schliessen" onClick={close}>
@@ -127,7 +164,7 @@ export function ChatBubble({ onAccept }: { onAccept: (g: GeneratedPlan) => Promi
                   {m.text}
                 </div>
               ) : m.role === 'assistant' ? (
-                <Preview key={i} plan={m.plan} onAccept={() => void onAccept(m.plan)} />
+                <Preview key={i} plan={m.plan} onAccept={() => void accept(m.plan)} />
               ) : (
                 <div key={i} className="chat-msg chat-error" role="alert">
                   {m.text}
@@ -135,7 +172,7 @@ export function ChatBubble({ onAccept }: { onAccept: (g: GeneratedPlan) => Promi
               ),
             )}
             {busy && (
-              <div className="chat-msg chat-bot chat-busy">
+              <div className="chat-msg chat-bot chat-busy" role="status">
                 Plan wird erstellt…
                 <button onClick={() => controller.current?.abort()}>Stopp</button>
               </div>

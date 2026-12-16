@@ -21,41 +21,52 @@ type Engine = Pick<MLCEngineInterface, 'chat' | 'interruptGenerate'>
 const aborted = () => new GenerateError('Abgebrochen.')
 
 async function complete(engine: Engine, messages: ChatCompletionMessageParam[], signal?: AbortSignal) {
-  const stream = await engine.chat.completions.create({
-    messages,
-    temperature: 0.4,
-    max_tokens: 2000,
-    stream: true,
-    response_format: { type: 'json_object', schema: JSON.stringify(OUTPUT_SCHEMA) },
-  })
   let text = ''
-  for await (const chunk of stream) {
-    text += chunk.choices[0]?.delta?.content ?? ''
-    if (signal?.aborted) break
+  let cutOff = false
+  try {
+    const stream = await engine.chat.completions.create({
+      messages,
+      temperature: 0.4,
+      // gemma-4-E2B has a 4096-token window; the system prompt takes ~1.7k, a previous plan ~0.8k
+      max_tokens: 1500,
+      stream: true,
+      response_format: { type: 'json_object', schema: JSON.stringify(OUTPUT_SCHEMA) },
+    })
+    for await (const chunk of stream) {
+      text += chunk.choices[0]?.delta?.content ?? ''
+      if (chunk.choices[0]?.finish_reason === 'length') cutOff = true
+      if (signal?.aborted) break
+    }
+  } catch (e) {
+    if (signal?.aborted) throw aborted()
+    throw new GenerateError(`Fehler im KI-Modell: ${e instanceof Error ? e.message : String(e)}`)
   }
-  return text
+  return { text, cutOff }
 }
 
-/** Asks the model for a plan for the conversation so far. Retries once on unusable output. */
+/**
+ * Asks the model for a plan. Only the latest plan and the latest request are sent (the context window is small);
+ * the lesson duration is still taken from all user turns. Retries once on unusable output.
+ */
 export async function generatePlan(engine: Engine, history: ChatTurn[], signal?: AbortSignal): Promise<GeneratedPlan> {
   if (signal?.aborted) throw aborted()
   const onAbort = () => engine.interruptGenerate()
   signal?.addEventListener('abort', onAbort, { once: true })
   try {
-    const messages: ChatCompletionMessageParam[] = [
-      { role: 'system', content: SYSTEM_PROMPT },
-      ...history.map((t): ChatCompletionMessageParam =>
-        t.role === 'user' ? { role: 'user', content: t.text } : { role: 'assistant', content: JSON.stringify(t.plan) },
-      ),
-    ]
+    const lastPlan = history.findLast((t) => t.role === 'assistant')
+    const lastRequest = history.findLast((t) => t.role === 'user')
+    const messages: ChatCompletionMessageParam[] = [{ role: 'system', content: SYSTEM_PROMPT }]
+    if (lastPlan) messages.push({ role: 'assistant', content: JSON.stringify(lastPlan.plan) })
+    if (lastRequest) messages.push({ role: 'user', content: lastRequest.text })
     const target = targetMinutesFrom(history.flatMap((t) => (t.role === 'user' ? [t.text] : [])))
     for (let attempt = 0; attempt < 2; attempt++) {
-      const text = await complete(engine, messages, signal)
+      const { text, cutOff } = await complete(engine, messages, signal)
       if (signal?.aborted) throw aborted()
       try {
         return parseGenerated(text, target)
       } catch (e) {
         if (!(e instanceof GenerateError)) throw e
+        if (cutOff) throw new GenerateError('Der Plan wurde zu lang. Bitte weniger Blöcke oder kürzere Beschreibung verlangen.')
       }
     }
     throw new GenerateError('Konnte keinen gültigen Plan erzeugen. Bitte nochmals versuchen.')

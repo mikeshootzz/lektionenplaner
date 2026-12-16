@@ -40,9 +40,9 @@ function scale(blocks: GeneratedBlock[], target: number): GeneratedBlock[] {
   if (sum === target) return blocks
   const scaled = blocks.map((b) => ({ ...b, minutes: Math.max(1, Math.round((b.minutes * target) / sum)) }))
   const longest = scaled.reduce((max, b, i) => (b.minutes > scaled[max].minutes ? i : max), 0)
-  // ponytail: remainder may push the longest block below 1 only for absurd targets (< block count); not worth handling
   scaled[longest].minutes += target - scaled.reduce((a, b) => a + b.minutes, 0)
-  return scaled
+  // target too small for this many blocks: keep the model's minutes rather than invent negative ones
+  return scaled[longest].minutes < 1 ? blocks : scaled
 }
 
 /** Parses and normalises the model's answer. Throws GenerateError if it is not a usable plan. */
@@ -68,16 +68,35 @@ export function parseGenerated(raw: string, targetMinutes: number | null): Gener
   }
 }
 
-const MINUTES = /(\d+)\s*(?:minuten\b|min\b|')/i
-const HOURS = /(\d+(?:[.,]\d+)?)\s*(?:stunden?\b|std\b\.?|h\b)/i
+const HOURS_AND_MINUTES = /(?<![\d.,])(\d)\s*(?:stunden?|std\.?|h)\s*(\d{1,2})\s*(?:minuten|min)\b/gi
+const HOURS = /(?<![\d.,'])(\d{1,2}(?:[.,]\d+)?)\s*(?:stunden?\b|std\b\.?|h\b)/gi
+const MINUTES = /(?<![\d.,'])(\d+)\s*(?:minuten\b|min\b|'(?!\d))/gi
+const MAX_LESSON_HOURS = 8
+// ponytail: a single duration under 15 min is read as a phase ("Einstieg nur 3 min"), not the lesson length
+const MIN_LESSON_MINUTES = 15
 
-/** The lesson duration in minutes from the latest text that names one, or null. */
+function durations(text: string): number[] {
+  const found: number[] = []
+  const rest = text.replace(HOURS_AND_MINUTES, (_, h: string, m: string) => {
+    found.push(Number(h) * 60 + Number(m))
+    return ' '
+  })
+  for (const [, h] of rest.matchAll(HOURS)) {
+    const hours = Number(h.replace(',', '.'))
+    if (hours > 0 && hours <= MAX_LESSON_HOURS) found.push(Math.round(hours * 60))
+  }
+  for (const [, m] of rest.matchAll(MINUTES)) found.push(Number(m))
+  return found
+}
+
+/**
+ * The lesson duration in minutes, or null. Takes the latest text that names exactly one duration of at least
+ * 15 minutes; texts with several durations list phases and are ambiguous, so they are skipped.
+ */
 export function targetMinutesFrom(texts: string[]): number | null {
   for (const t of [...texts].reverse()) {
-    const m = MINUTES.exec(t)
-    const h = HOURS.exec(t)
-    if (m && (!h || m.index < h.index)) return Number(m[1])
-    if (h) return Math.round(Number(h[1].replace(',', '.')) * 60)
+    const found = durations(t)
+    if (found.length === 1 && found[0] >= MIN_LESSON_MINUTES) return found[0]
   }
   return null
 }
