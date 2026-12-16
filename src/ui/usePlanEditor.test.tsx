@@ -190,6 +190,29 @@ describe('usePlanEditor', () => {
       await waitFor(() => expect(result.current.current).not.toBeNull())
     })
 
+    test('start is called only after the initial load', async () => {
+      const { result } = renderHook(() => usePlanEditor())
+      expect(fake.engine.start).not.toHaveBeenCalled()
+      await waitFor(() => expect(result.current.current).not.toBeNull())
+      await waitFor(() => expect(fake.engine.start).toHaveBeenCalledTimes(1))
+    })
+
+    test('remote deletion of A does not switch away from B opened during reload', async () => {
+      const a = { ...createPlan(), thema: 'A', updatedAt: '2026-01-01T00:00:00.000Z' }
+      const b = { ...createPlan(), thema: 'B', updatedAt: '2025-01-01T00:00:00.000Z' }
+      await savePlan(a)
+      await savePlan(b)
+      setLastOpenId(a.id)
+      const { result } = await mounted()
+      expect(result.current.current!.id).toBe(a.id)
+      await act(async () => {
+        fake.deps!.onChange({ upserted: [], deletedIds: [a.id], reset: false })
+        await result.current.open(b.id)
+      })
+      await new Promise((r) => setTimeout(r, 50))
+      expect(result.current.current!.id).toBe(b.id)
+    })
+
     test('logout flushes pending edit before engine logout', async () => {
       const { result } = await mounted()
       act(() => result.current.dispatch({ type: 'setField', field: 'thema', value: 'Bye' }))

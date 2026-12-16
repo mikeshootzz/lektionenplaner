@@ -12,7 +12,7 @@ export interface SyncHandle extends SyncState {
 
 const SWITCH_PROMPT = 'Auf diesem Gerät sind Pläne eines anderen Kontos. In dein Konto übernehmen?'
 
-export function useSync(deps: Omit<SyncEngineDeps, 'onState' | 'confirmAccountSwitch'>): SyncHandle {
+export function useSync(deps: Omit<SyncEngineDeps, 'onState' | 'confirmAccountSwitch'>, ready: boolean): SyncHandle {
   const [state, setState] = useState<SyncState>({ status: 'off', userName: null, error: null })
   const depsRef = useRef(deps)
   const engine = useRef<SyncEngine | null>(null)
@@ -32,10 +32,6 @@ export function useSync(deps: Omit<SyncEngineDeps, 'onState' | 'confirmAccountSw
       })
     }
     const e = engine.current
-    if (!started.current) {
-      started.current = true
-      void e.start()
-    }
     const onOnline = () => void e.sync()
     const onVisible = () => {
       if (document.visibilityState === 'visible') void e.sync()
@@ -47,6 +43,12 @@ export function useSync(deps: Omit<SyncEngineDeps, 'onState' | 'confirmAccountSw
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [])
+
+  useEffect(() => {
+    if (!ready || started.current) return
+    started.current = true
+    void engine.current?.start()
+  }, [ready])
 
   const actions = useMemo(
     () => ({

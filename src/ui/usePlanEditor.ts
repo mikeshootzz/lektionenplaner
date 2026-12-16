@@ -24,10 +24,13 @@ export function usePlanEditor() {
 
   const syncRef = useRef<SyncHandle | null>(null)
   const onChangeRef = useRef<(change: RemoteChange) => void>(() => {})
-  const sync = useSync({
-    getPending: () => pending.current,
-    onChange: (change) => onChangeRef.current(change),
-  })
+  const sync = useSync(
+    {
+      getPending: () => pending.current,
+      onChange: (change) => onChangeRef.current(change),
+    },
+    current !== null,
+  )
   useEffect(() => {
     syncRef.current = sync
   })
@@ -152,12 +155,12 @@ export function usePlanEditor() {
     [addAndShow],
   )
 
-  const currentId = current?.id
   useEffect(() => {
     onChangeRef.current = ({ upserted, deletedIds, reset }) => {
       void (async () => {
         const list = await listPlans()
         setPlans(list)
+        const currentId = clean.current?.id
         if (!currentId) return
         if (reset || deletedIds.includes(currentId)) {
           pending.current = null
@@ -170,7 +173,7 @@ export function usePlanEditor() {
         if (updated && !pending.current) show(list.find((p) => p.id === currentId) ?? updated)
       })()
     }
-  }, [currentId, show, addAndShow])
+  }, [show, addAndShow])
 
   const logout = useCallback(async () => {
     await flush()
