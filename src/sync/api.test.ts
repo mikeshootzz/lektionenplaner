@@ -6,11 +6,13 @@ import {
   OfflineError,
   SyncHttpError,
   deleteRemote,
+  getFeedUrl,
   getMe,
   getRemote,
   listRemote,
   loginUrl,
   postLogout,
+  putBook,
   putRemote,
 } from './api'
 
@@ -32,6 +34,37 @@ afterEach(() => {
 })
 
 describe('api', () => {
+  it('putBook uploads pdf with encoded id and title', async () => {
+    fetchMock.mockResolvedValue(res(204))
+    const pdf = new Uint8Array([37, 80, 68, 70])
+    await putBook('a b', 'Plan & Co', pdf)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://api.test/api/opds/a%20b?title=Plan%20%26%20Co')
+    expect(init.method).toBe('PUT')
+    expect(init.credentials).toBe('include')
+    expect(init.headers).toEqual({ 'Content-Type': 'application/pdf' })
+    expect(init.body).toBe(pdf)
+  })
+
+  it('putBook throws on 400', async () => {
+    fetchMock.mockResolvedValue(res(400))
+    await expect(putBook('a', 't', new Uint8Array())).rejects.toBeInstanceOf(SyncHttpError)
+  })
+
+  it('getFeedUrl GETs, rotate POSTs', async () => {
+    fetchMock.mockImplementation(async () => res(200, { feedUrl: 'https://api.test/opds/abc' }))
+    expect(await getFeedUrl()).toBe('https://api.test/opds/abc')
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.test/api/opds/token')
+    expect(fetchMock.mock.calls[0][1].method).toBe('GET')
+    await getFeedUrl(true)
+    expect(fetchMock.mock.calls[1][1].method).toBe('POST')
+  })
+
+  it('getFeedUrl 401 throws LoggedOutError', async () => {
+    fetchMock.mockResolvedValue(res(401))
+    await expect(getFeedUrl()).rejects.toBeInstanceOf(LoggedOutError)
+  })
+
   it('builds loginUrl', () => {
     expect(loginUrl('https://app/x?a=1')).toBe('https://api.test/auth/login?return=https%3A%2F%2Fapp%2Fx%3Fa%3D1')
   })

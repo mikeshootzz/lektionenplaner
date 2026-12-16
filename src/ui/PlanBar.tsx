@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { Plan } from '../model/plan'
 import { serializePlan } from '../model/planFile'
 import { pdfFileName, renderPlanPdf } from '../pdf/render'
+import { getFeedUrl, putBook } from '../sync/api'
 import type { SyncHandle } from '../sync/useSync'
 import { download } from './download'
 import { ThemeToggle } from './ThemeToggle'
@@ -26,6 +27,18 @@ const STATUS_LABEL = {
   error: 'Sync-Fehler',
 } as const
 
+async function copyFeedUrl(rotate: boolean) {
+  if (rotate && !window.confirm('Der alte E-Reader-Link funktioniert danach nicht mehr. Fortfahren?')) return
+  try {
+    await navigator.clipboard.writeText(await getFeedUrl(rotate))
+    window.alert('E-Reader-Link kopiert.')
+  } catch (e) {
+    window.alert(`E-Reader-Link nicht verfügbar: ${e instanceof Error ? e.message : String(e)}`)
+  }
+}
+
+const isSignedIn = (sync: SyncHandle) => sync.status !== 'off' && sync.status !== 'loggedOut' && sync.userName !== null
+
 // Logged in: name + status open a small menu with Abmelden; otherwise just the login button.
 function Account({ sync }: { sync: SyncHandle }) {
   if (sync.status === 'off') return null
@@ -41,6 +54,13 @@ function Account({ sync }: { sync: SyncHandle }) {
         </span>
       </button>
       <div id="account-menu" popover="auto" className="menu">
+        <button className="menu-item" popoverTarget="account-menu" popoverTargetAction="hide" onClick={() => void copyFeedUrl(false)}>
+          E-Reader-Link kopieren
+        </button>
+        <button className="menu-item" popoverTarget="account-menu" popoverTargetAction="hide" onClick={() => void copyFeedUrl(true)}>
+          Neuen E-Reader-Link erstellen
+        </button>
+        <hr />
         <button className="menu-item" onClick={() => void sync.logout()}>
           Abmelden
         </button>
@@ -75,16 +95,32 @@ export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemov
     download(serializePlan(current), name, 'application/json')
   }
 
+  const buildPdf = async (): Promise<Uint8Array> => {
+    const response = await fetch(`${import.meta.env.BASE_URL}vorlage.pdf`)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    return renderPlanPdf(current, new Uint8Array(await response.arrayBuffer()))
+  }
+
   const exportPdf = async () => {
     setBusy(true)
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}vorlage.pdf`)
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const bytes = await renderPlanPdf(current, new Uint8Array(await response.arrayBuffer()))
-      download(bytes as BlobPart, pdfFileName(current), 'application/pdf')
+      download((await buildPdf()) as BlobPart, pdfFileName(current), 'application/pdf')
     } catch (e) {
       console.error(e)
       onError('Das PDF konnte nicht erstellt werden.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const sendToReader = async () => {
+    setBusy(true)
+    try {
+      await putBook(current.id, pdfFileName(current).replace(/\.pdf$/, ''), await buildPdf())
+      window.alert('An E-Reader gesendet.')
+    } catch (e) {
+      console.error(e)
+      onError('Senden an den E-Reader fehlgeschlagen.')
     } finally {
       setBusy(false)
     }
@@ -169,6 +205,11 @@ export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemov
       <span className="bar-spacer" />
       <Account sync={sync} />
       <ThemeToggle />
+      {isSignedIn(sync) && (
+        <button className="pdf" onClick={sendToReader} disabled={busy}>
+          An E-Reader senden
+        </button>
+      )}
       <button className="primary pdf" onClick={exportPdf} disabled={busy}>
         {busy ? 'Erstelle…' : 'PDF erstellen'}
       </button>

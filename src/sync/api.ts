@@ -116,3 +116,20 @@ export async function postLogout(): Promise<void> {
 export function loginUrl(returnTo: string): string {
   return `${apiUrl()}/auth/login?return=${encodeURIComponent(returnTo)}`
 }
+
+// Upload a PDF to the user's OPDS feed; replaces the entry with the same id.
+export async function putBook(id: string, title: string, pdf: Uint8Array): Promise<void> {
+  const res = await request(`/api/opds/${encodeURIComponent(id)}?title=${encodeURIComponent(title)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/pdf' },
+    body: pdf as BodyInit,
+  })
+  ensureOk(res)
+}
+
+// Feed URL for the e-reader; rotate replaces the token so the old URL stops working.
+export async function getFeedUrl(rotate = false): Promise<string> {
+  const res = await request('/api/opds/token', { method: rotate ? 'POST' : 'GET' })
+  ensureOk(res)
+  return ((await readJson(res)) as { feedUrl: string }).feedUrl
+}
