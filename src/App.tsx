@@ -1,3 +1,4 @@
+import { isAiSupported } from './ai/engine'
 import { BlockList } from './ui/BlockList'
 import { ChatBubble } from './ui/ChatBubble'
 import { HeaderForm } from './ui/HeaderForm'
@@ -34,7 +35,7 @@ export default function App() {
         <BlockList plan={current} dispatch={editor.dispatch} />
         <p className="note">Pläne werden nur in diesem Browser gespeichert. „Als Datei speichern“ für ein Backup.</p>
       </main>
-      <ChatBubble onAccept={editor.createFrom} />
+      {isAiSupported() && <ChatBubble onAccept={editor.createFrom} />}
     </div>
   )
 }

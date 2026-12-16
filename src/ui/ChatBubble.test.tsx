@@ -1,11 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { deleteModel, generatePlan, hasWebGPU, isModelCached, loadEngine } from '../ai/engine'
+import { deleteModel, generatePlan, isModelCached, loadEngine } from '../ai/engine'
 import { GenerateError, type GeneratedPlan } from '../ai/generated'
 import { ChatBubble } from './ChatBubble'
 
 vi.mock('../ai/engine', () => ({
-  hasWebGPU: vi.fn(),
   loadEngine: vi.fn(),
   generatePlan: vi.fn(),
   isModelCached: vi.fn(),
@@ -26,7 +25,6 @@ const plan: GeneratedPlan = {
 const unloadEngine = vi.fn()
 
 beforeEach(() => {
-  vi.mocked(hasWebGPU).mockReturnValue(true)
   vi.mocked(loadEngine).mockResolvedValue({ unload: unloadEngine } as unknown as Awaited<ReturnType<typeof loadEngine>>)
   vi.mocked(isModelCached).mockResolvedValue(false)
   vi.mocked(deleteModel).mockResolvedValue()
@@ -51,16 +49,6 @@ function send(box: HTMLElement, text: string) {
 }
 
 describe('ChatBubble', () => {
-  test('without WebGPU shows the notice and no input', () => {
-    vi.mocked(hasWebGPU).mockReturnValue(false)
-    render(<ChatBubble onAccept={vi.fn()} />)
-    fireEvent.click(screen.getByLabelText('KI-Assistent öffnen'))
-    screen.getByText(/unterstützt WebGPU nicht/) // throws if missing (no jest-dom)
-    expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Modell laden' })).toBeNull()
-    expect(loadEngine).not.toHaveBeenCalled()
-  })
-
   test('a failed model load shows the error and offers loading again', async () => {
     vi.mocked(loadEngine).mockRejectedValueOnce(new Error('kein Speicher'))
     render(<ChatBubble onAccept={vi.fn()} />)

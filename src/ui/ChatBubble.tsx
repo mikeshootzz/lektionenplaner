@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { deleteModel, generatePlan, hasWebGPU, isModelCached, loadEngine, type ChatTurn } from '../ai/engine'
+import { deleteModel, generatePlan, isModelCached, loadEngine, type ChatTurn } from '../ai/engine'
 import type { GeneratedPlan } from '../ai/generated'
 
 type Message = ChatTurn | { role: 'error'; text: string }
@@ -55,7 +55,7 @@ export function ChatBubble({ onAccept }: { onAccept: (g: GeneratedPlan) => Promi
   }, [messages, busy])
 
   useEffect(() => {
-    if (open && hasWebGPU()) void isModelCached().then(setCached, () => setCached(false))
+    if (open) void isModelCached().then(setCached, () => setCached(false))
   }, [open])
 
   async function removeModel() {
@@ -154,11 +154,7 @@ export function ChatBubble({ onAccept }: { onAccept: (g: GeneratedPlan) => Promi
         </button>
       </header>
 
-      {!hasWebGPU() ? (
-        <p className="chat-info">
-          Dein Browser unterstützt WebGPU nicht. Der KI-Assistent läuft in aktuellen Versionen von Chrome oder Edge.
-        </p>
-      ) : loadState !== 'ready' ? (
+      {loadState !== 'ready' ? (
         <div className="chat-info">
           <p>
             Das KI-Modell (~3 GB) wird einmalig heruntergeladen und lokal gespeichert. Deine Eingaben verlassen das

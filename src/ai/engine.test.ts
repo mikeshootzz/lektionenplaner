@@ -1,5 +1,5 @@
-import { describe, expect, test, vi } from 'vitest'
-import { generatePlan } from './engine'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { generatePlan, isAiSupported } from './engine'
 import { SYSTEM_PROMPT } from './systemPrompt'
 
 const valid = {
@@ -129,5 +129,31 @@ describe('generatePlan', () => {
       'Abgebrochen.',
     )
     expect(fake.calls).toHaveLength(0)
+  })
+})
+
+describe('isAiSupported', () => {
+  function device({ gpu, coarse }: { gpu: boolean; coarse: boolean }) {
+    if (gpu) Object.defineProperty(navigator, 'gpu', { value: {}, configurable: true })
+    window.matchMedia = vi.fn((query: string) => ({ matches: query === '(pointer: coarse)' && coarse }) as MediaQueryList)
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'gpu')
+  })
+
+  test('laptop with WebGPU', () => {
+    device({ gpu: true, coarse: false })
+    expect(isAiSupported()).toBe(true)
+  })
+
+  test('browser without WebGPU', () => {
+    device({ gpu: false, coarse: false })
+    expect(isAiSupported()).toBe(false)
+  })
+
+  test('phone or tablet, even with WebGPU', () => {
+    device({ gpu: true, coarse: true })
+    expect(isAiSupported()).toBe(false)
   })
 })

@@ -6,8 +6,13 @@ export const MODEL_ID = 'gemma-4-E2B-it-q4f16_1-MLC'
 
 export type ChatTurn = { role: 'user'; text: string } | { role: 'assistant'; plan: GeneratedPlan }
 
-export function hasWebGPU(): boolean {
-  return 'gpu' in navigator
+/**
+ * The assistant needs WebGPU and ~3.4 GB of graphics memory: only offered on laptops/PCs.
+ * Touch devices (phones, tablets) are excluded; their browsers kill tabs that use that much memory.
+ */
+export function isAiSupported(): boolean {
+  // ponytail: primary pointer as the device heuristic; an iPad with a mouse still counts as touch, a touchscreen laptop does not
+  return 'gpu' in navigator && !window.matchMedia('(pointer: coarse)').matches
 }
 
 /** Downloads (first time) and starts the model. web-llm is imported here only, so it stays out of the main bundle. */
