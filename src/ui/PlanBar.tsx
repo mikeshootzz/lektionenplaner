@@ -38,11 +38,17 @@ function Account({ sync }: { sync: SyncHandle }) {
   }
   return (
     <div className="account">
-      {sync.userName && <span className="account-name">{sync.userName}</span>}
-      <span className={`sync-status ${sync.status}`} role="status" title={sync.status === 'error' ? (sync.error ?? undefined) : undefined}>
-        {STATUS_LABEL[sync.status]}
-      </span>
-      <button onClick={() => void sync.logout()}>Abmelden</button>
+      <div className="account-info">
+        <span className="account-name" title={sync.userName}>
+          {sync.userName}
+        </span>
+        <span className={`sync-status ${sync.status}`} role="status" title={sync.status === 'error' ? (sync.error ?? undefined) : undefined}>
+          {STATUS_LABEL[sync.status]}
+        </span>
+      </div>
+      <button className="account-logout" onClick={() => void sync.logout()}>
+        Abmelden
+      </button>
     </div>
   )
 }

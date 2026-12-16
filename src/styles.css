@@ -551,6 +551,13 @@ main {
   /* Own row only when rendered (sync on): no empty grid row and gap otherwise. */
   .account {
     grid-column: 1 / -1;
+    justify-content: space-between;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .account-info {
+    text-align: left;
   }
 
   .plan-actions {
@@ -786,14 +793,38 @@ main {
 .account {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 0.6rem;
+  flex-shrink: 0;
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--border);
+}
+
+/* name over status: two short lines instead of a row that wraps the button away */
+.account-info {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  font-size: 13px;
+  line-height: 1.2;
+  text-align: right;
 }
 
 .account-name {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
   font-weight: 600;
+}
+
+.sync-status {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.account-logout {
+  padding: 0.35rem 0.65rem;
+  font-size: 13px;
 }
 
 .sync-status {
