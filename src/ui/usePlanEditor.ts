@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toPlan, type GeneratedPlan } from '../ai/generated'
 import { createPlan, newId, type Plan } from '../model/plan'
 import { parsePlanFile, PlanFileError } from '../model/planFile'
 import { planReducer, type PlanAction } from '../model/planReducer'
+import { useSync, type SyncHandle } from '../sync/useSync'
+import type { RemoteChange } from '../sync/engine'
 import { deletePlan, getLastOpenId, getPlan, listPlans, savePlan, setLastOpenId } from '../storage/planStore'
 
 const AUTOSAVE_DELAY_MS = 500
@@ -20,11 +22,24 @@ export function usePlanEditor() {
   const pending = useRef<Plan | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
+  const syncRef = useRef<SyncHandle | null>(null)
+  const onChangeRef = useRef<(change: RemoteChange) => void>(() => {})
+  const sync = useSync({
+    getPending: () => pending.current,
+    onChange: (change) => onChangeRef.current(change),
+  })
+  useEffect(() => {
+    syncRef.current = sync
+  })
+
   const flush = useCallback(async () => {
     window.clearTimeout(timer.current)
     const plan = pending.current
     pending.current = null
-    if (plan) await savePlan(plan)
+    if (plan) {
+      await savePlan(plan)
+      syncRef.current?.pushLocalEdit(plan)
+    }
   }, [])
 
   const show = useCallback((plan: Plan) => {
@@ -75,6 +90,7 @@ export function usePlanEditor() {
     async (plan: Plan) => {
       await flush()
       await savePlan(plan)
+      syncRef.current?.pushLocalEdit(plan)
       setPlans((ps) => [plan, ...ps])
       show(plan)
     },
@@ -114,6 +130,7 @@ export function usePlanEditor() {
         pending.current = null
       }
       await deletePlan(id)
+      syncRef.current?.recordDelete(id)
       const rest = plans.filter((p) => p.id !== id)
       setPlans(rest)
       if (current?.id !== id) return
@@ -135,5 +152,44 @@ export function usePlanEditor() {
     [addAndShow],
   )
 
-  return { plans, current, dispatch, open, create, createFrom, duplicate, remove, importFile, error, setError }
+  const currentId = current?.id
+  useEffect(() => {
+    onChangeRef.current = ({ upserted, deletedIds, reset }) => {
+      void (async () => {
+        const list = await listPlans()
+        setPlans(list)
+        if (!currentId) return
+        if (reset || deletedIds.includes(currentId)) {
+          pending.current = null
+          window.clearTimeout(timer.current)
+          if (list.length > 0) show(list[0])
+          else await addAndShow(createPlan())
+          return
+        }
+        const updated = upserted.find((p) => p.id === currentId)
+        if (updated && !pending.current) show(list.find((p) => p.id === currentId) ?? updated)
+      })()
+    }
+  }, [currentId, show, addAndShow])
+
+  const logout = useCallback(async () => {
+    await flush()
+    await sync.logout()
+  }, [flush, sync])
+  const syncHandle = useMemo(() => ({ ...sync, logout }), [sync, logout])
+
+  return {
+    plans,
+    current,
+    dispatch,
+    open,
+    create,
+    createFrom,
+    duplicate,
+    remove,
+    importFile,
+    error,
+    setError,
+    sync: syncHandle,
+  }
 }

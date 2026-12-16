@@ -2,10 +2,29 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { createPlan } from '../model/plan'
 import { serializePlan } from '../model/planFile'
-import { clearPlans, getPlan, listPlans, savePlan, setLastOpenId } from '../storage/planStore'
+import { clearPlans, deletePlan, getPlan, listPlans, savePlan, setLastOpenId } from '../storage/planStore'
+import type { SyncEngineDeps } from '../sync/engine'
 import { usePlanEditor } from './usePlanEditor'
 
+const fake = vi.hoisted(() => ({
+  deps: null as SyncEngineDeps | null,
+  engine: {
+    start: vi.fn(async () => {}),
+    sync: vi.fn(async () => {}),
+    pushLocalEdit: vi.fn(async () => {}),
+    recordDelete: vi.fn(async () => {}),
+    logout: vi.fn(async () => {}),
+  },
+}))
+vi.mock('../sync/engine', () => ({
+  createSyncEngine: (deps: SyncEngineDeps) => {
+    fake.deps = deps
+    return fake.engine
+  },
+}))
+
 beforeEach(async () => {
+  vi.clearAllMocks()
   await clearPlans()
   localStorage.clear()
 })
@@ -104,5 +123,78 @@ describe('usePlanEditor', () => {
     expect(result.current.plans).toHaveLength(2)
     expect(await getPlan(result.current.current!.id)).toMatchObject({ thema: 'KI' })
     expect(await getPlan(before.id)).toEqual(before)
+  })
+
+  describe('sync', () => {
+    test('pushes after autosave', async () => {
+      const { result } = await mounted()
+      act(() => result.current.dispatch({ type: 'setField', field: 'thema', value: 'Push' }))
+      await waitFor(() => expect(fake.engine.pushLocalEdit).toHaveBeenCalledWith(expect.objectContaining({ thema: 'Push' })), {
+        timeout: 2000,
+      })
+    })
+
+    test('records delete', async () => {
+      const { result } = await mounted()
+      await act(() => result.current.create())
+      const id = result.current.current!.id
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      await act(() => result.current.remove(id))
+      expect(fake.engine.recordDelete).toHaveBeenCalledWith(id)
+    })
+
+    test('remote update replaces the open plan when there is no pending edit', async () => {
+      const { result } = await mounted()
+      const open = result.current.current!
+      const newer = { ...open, thema: 'Remote', updatedAt: '2099-01-01T00:00:00.000Z' }
+      await savePlan(newer)
+      await act(async () => fake.deps!.onChange({ upserted: [newer], deletedIds: [], reset: false }))
+      await waitFor(() => expect(result.current.current!.thema).toBe('Remote'))
+    })
+
+    test('remote update does not replace a pending edit', async () => {
+      const { result } = await mounted()
+      const open = result.current.current!
+      act(() => result.current.dispatch({ type: 'setField', field: 'thema', value: 'Lokal' }))
+      const newer = { ...open, thema: 'Remote', updatedAt: '2099-01-01T00:00:00.000Z' }
+      await savePlan(newer)
+      await act(async () => {
+        fake.deps!.onChange({ upserted: [newer], deletedIds: [], reset: false })
+        await new Promise((r) => setTimeout(r, 50))
+      })
+      expect(result.current.current!.thema).toBe('Lokal')
+    })
+
+    test('remote deletion of the open plan shows another plan', async () => {
+      const other = { ...createPlan(), thema: 'Other', updatedAt: '2000-01-01T00:00:00.000Z' }
+      await savePlan(other)
+      const { result } = await mounted()
+      const openId = result.current.current!.id
+      await deletePlan(openId)
+      await act(async () => fake.deps!.onChange({ upserted: [], deletedIds: [openId], reset: false }))
+      await waitFor(() => expect(result.current.current!.id).not.toBe(openId))
+    })
+
+    test('reset with no plans left creates an empty plan', async () => {
+      const { result } = await mounted()
+      const openId = result.current.current!.id
+      await clearPlans()
+      await act(async () => fake.deps!.onChange({ upserted: [], deletedIds: [], reset: true }))
+      await waitFor(() => expect(result.current.current!.id).not.toBe(openId))
+      expect(await listPlans()).toHaveLength(1)
+    })
+
+    test('onChange while loading just reloads the list', async () => {
+      const { result } = renderHook(() => usePlanEditor())
+      await act(async () => fake.deps!.onChange({ upserted: [], deletedIds: [], reset: true }))
+      await waitFor(() => expect(result.current.current).not.toBeNull())
+    })
+
+    test('logout flushes pending edit before engine logout', async () => {
+      const { result } = await mounted()
+      act(() => result.current.dispatch({ type: 'setField', field: 'thema', value: 'Bye' }))
+      await act(() => result.current.sync.logout())
+      expect(fake.engine.pushLocalEdit.mock.invocationCallOrder[0]).toBeLessThan(fake.engine.logout.mock.invocationCallOrder[0])
+    })
   })
 })
