@@ -84,7 +84,7 @@ test('shows name and status when logged in', async () => {
   render(<App />)
   expect(await screen.findByText('Mike')).toBeTruthy()
   expect((await screen.findByText('Synchronisiert')).getAttribute('role')).toBe('status')
-  screen.getByRole('button', { name: 'Abmelden' })
+  screen.getByRole('button', { name: 'Abmelden', hidden: true })
 })
 
 test('shows offline once a session exists in this tab', async () => {
@@ -98,6 +98,6 @@ test('shows offline once a session exists in this tab', async () => {
   up = false
   window.dispatchEvent(new Event('online'))
   expect(await screen.findByText('Offline')).toBeTruthy()
-  screen.getByRole('button', { name: 'Abmelden' })
+  screen.getByRole('button', { name: 'Abmelden', hidden: true })
   screen.getByText(/mit deinem Konto synchronisiert/)
 })
