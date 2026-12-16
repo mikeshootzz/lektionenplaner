@@ -23,9 +23,10 @@ const (
 
 var b64 = base64.RawURLEncoding
 
-func sign(key, data []byte) []byte {
+// sign binds the MAC to the cookie name so values are not interchangeable.
+func sign(key []byte, name, payload string) []byte {
 	m := hmac.New(sha256.New, key)
-	m.Write(data)
+	m.Write([]byte(name + "." + payload))
 	return m.Sum(nil)
 }
 
@@ -33,11 +34,12 @@ func sign(key, data []byte) []byte {
 func setSignedCookie(w http.ResponseWriter, key []byte, name string, v any, maxAge time.Duration) {
 	raw, err := json.Marshal(v)
 	if err != nil {
-		return
+		panic("setSignedCookie: " + err.Error())
 	}
+	payload := b64.EncodeToString(raw)
 	http.SetCookie(w, &http.Cookie{
 		Name:     name,
-		Value:    b64.EncodeToString(raw) + "." + b64.EncodeToString(sign(key, raw)),
+		Value:    payload + "." + b64.EncodeToString(sign(key, name, payload)),
 		Path:     "/",
 		MaxAge:   int(maxAge / time.Second),
 		HttpOnly: true,
@@ -57,7 +59,7 @@ func readSignedCookie(r *http.Request, key []byte, name string, v any) bool {
 	}
 	raw, err1 := b64.DecodeString(p)
 	mac, err2 := b64.DecodeString(s)
-	if err1 != nil || err2 != nil || !hmac.Equal(mac, sign(key, raw)) {
+	if err1 != nil || err2 != nil || !hmac.Equal(mac, sign(key, name, p)) {
 		return false
 	}
 	return json.Unmarshal(raw, v) == nil
