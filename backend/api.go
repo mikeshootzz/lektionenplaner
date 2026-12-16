@@ -45,11 +45,11 @@ func (s *server) cors(next http.Handler) http.Handler {
 		}
 		origin := r.Header.Get("Origin")
 		ok := origin == s.cfg.FrontendOrigin
+		w.Header().Add("Vary", "Origin")
 		if ok {
 			h := w.Header()
 			h.Set("Access-Control-Allow-Origin", origin)
 			h.Set("Access-Control-Allow-Credentials", "true")
-			h.Add("Vary", "Origin")
 		}
 		if r.Method == http.MethodOptions {
 			if ok {

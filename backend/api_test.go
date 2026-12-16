@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
@@ -208,4 +207,21 @@ func TestUsersIsolated(t *testing.T) {
 	}
 }
 
-var _ = http.StatusOK
+func TestPutNoSession(t *testing.T) {
+	b := planBody("p1", "2026-12-16T11:00:00.000Z")
+	if c := newTestServer(t).do("PUT", "/api/plans/p1", "", b, withOrigin).Code; c != 401 {
+		t.Fatal(c)
+	}
+}
+
+func TestAPIGetMissing(t *testing.T) {
+	if c := newTestServer(t).do("GET", "/api/plans/missing", "u1", "", nil).Code; c != 404 {
+		t.Fatal(c)
+	}
+}
+
+func TestDeleteMalformedAt(t *testing.T) {
+	if c := newTestServer(t).do("DELETE", "/api/plans/p1?at=garbage", "u1", "", withOrigin).Code; c != 400 {
+		t.Fatal(c)
+	}
+}
