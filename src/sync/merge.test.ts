@@ -44,4 +44,17 @@ describe('planSync', () => {
     expect(run([plan(T2, false)], [], [remote(T1)])).toEqual([{ kind: 'pull', id: 'a' }]))
   test('equal instants in different formats do nothing', () =>
     expect(run([plan('2026-01-01T10:00:00.000Z')], [], [remote('2026-01-01T12:00:00+02:00')])).toEqual([]))
+
+  test('newer starter vs remote deletion does nothing', () =>
+    expect(run([plan(T2, false)], [], [remote(T1, true)])).toEqual([]))
+  test('older starter vs remote deletion deletes local', () =>
+    expect(run([plan(T1, false)], [], [remote(T2, true)])).toEqual([{ kind: 'deleteLocal', id: 'a' }]))
+  test('unparsable dates vs remote deletion do nothing', () => {
+    expect(run([plan('garbage')], [], [remote(T1, true)])).toEqual([])
+    expect(run([plan(T1)], [], [remote('garbage', true)])).toEqual([])
+  })
+  test('tie: local plan equals remote deletion deletes local', () =>
+    expect(run([plan(T1)], [], [remote(T1, true)])).toEqual([{ kind: 'deleteLocal', id: 'a' }]))
+  test('tie: tombstone equals remote plan pulls and drops', () =>
+    expect(run([], [tomb(T1)], [remote(T1)]).map((x) => x.kind)).toEqual(['pull', 'dropTombstone']))
 })

@@ -32,7 +32,10 @@ export function planSync(local: Plan[], tombstones: Tombstone[], remote: RemoteM
       if (!r) {
         if (!isStarterPlan(p)) actions.push({ kind: 'push', id })
       } else if (r.deleted) {
-        actions.push({ kind: Date.parse(p.updatedAt) > Date.parse(r.updatedAt) ? 'push' : 'deleteLocal', id })
+        const lt = Date.parse(p.updatedAt)
+        const rt = Date.parse(r.updatedAt)
+        if (rt >= lt) actions.push({ kind: 'deleteLocal', id })
+        else if (lt > rt && !isStarterPlan(p)) actions.push({ kind: 'push', id })
       } else if (isStarterPlan(p)) {
         actions.push({ kind: 'pull', id })
       } else {
