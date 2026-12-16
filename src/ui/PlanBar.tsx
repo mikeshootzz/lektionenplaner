@@ -2,9 +2,10 @@ import { useRef, useState } from 'react'
 import type { Plan } from '../model/plan'
 import { serializePlan } from '../model/planFile'
 import { pdfFileName, renderPlanPdf } from '../pdf/render'
-import { getFeedUrl, putBook } from '../sync/api'
+import { putBook } from '../sync/api'
 import type { SyncHandle } from '../sync/useSync'
 import { download } from './download'
+import { copyFeedUrl, readerTitle } from './feedLink'
 import { ThemeToggle } from './ThemeToggle'
 import { planLabel } from './usePlanEditor'
 
@@ -26,16 +27,6 @@ const STATUS_LABEL = {
   offline: 'Offline',
   error: 'Sync-Fehler',
 } as const
-
-async function copyFeedUrl(rotate: boolean) {
-  if (rotate && !window.confirm('Der alte E-Reader-Link funktioniert danach nicht mehr. Fortfahren?')) return
-  try {
-    await navigator.clipboard.writeText(await getFeedUrl(rotate))
-    window.alert('E-Reader-Link kopiert.')
-  } catch (e) {
-    window.alert(`E-Reader-Link nicht verfügbar: ${e instanceof Error ? e.message : String(e)}`)
-  }
-}
 
 const isSignedIn = (sync: SyncHandle) => sync.status !== 'off' && sync.status !== 'loggedOut' && sync.userName !== null
 
@@ -116,7 +107,7 @@ export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemov
   const sendToReader = async () => {
     setBusy(true)
     try {
-      await putBook(current.id, pdfFileName(current).replace(/\.pdf$/, ''), await buildPdf())
+      await putBook(current.id, readerTitle(current), await buildPdf())
       window.alert('An E-Reader gesendet.')
     } catch (e) {
       console.error(e)
