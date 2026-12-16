@@ -18,15 +18,19 @@ const (
 type server struct {
 	cfg   Config
 	store *Store
+	auth  *authClient
 	now   func() time.Time
 }
 
-// routes builds the full handler. Task 4 adds /auth/* routes via mux.Handle.
+// routes builds the full handler.
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
+	mux.HandleFunc("GET /auth/login", s.handleLogin)
+	mux.HandleFunc("GET /auth/callback", s.handleCallback)
+	mux.HandleFunc("POST /auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/me", s.authed(s.handleMe))
 	mux.HandleFunc("GET /api/plans", s.authed(s.handleList))
 	mux.HandleFunc("GET /api/plans/{id}", s.authed(s.handleGet))
