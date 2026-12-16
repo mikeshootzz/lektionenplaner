@@ -4,3 +4,4 @@ dist/
 out/
 .superpowers/
 *.tsbuildinfo
+/backend/backend

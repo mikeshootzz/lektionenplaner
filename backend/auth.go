@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -41,7 +42,10 @@ func newAuthClient(ctx context.Context, cfg Config) (*authClient, error) {
 }
 
 // loginState travels in the signed lp_login cookie between login and callback.
-type loginState struct{ State, Nonce, Verifier, Return string }
+type loginState struct {
+	State, Nonce, Verifier, Return string
+	Exp                            time.Time
+}
 
 // safeReturn allows only URLs on the frontend origin; anything else maps to its root.
 func safeReturn(frontendOrigin, ret string) string {
@@ -63,6 +67,7 @@ func (s *server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		Nonce:    randomString(),
 		Verifier: oauth2.GenerateVerifier(),
 		Return:   safeReturn(s.cfg.FrontendOrigin, r.URL.Query().Get("return")),
+		Exp:      s.now().Add(loginTTL),
 	}
 	setSignedCookie(w, s.cfg.SessionKey, loginCookie, ls, loginTTL)
 	http.Redirect(w, r, s.auth.oauth.AuthCodeURL(ls.State,
@@ -71,12 +76,12 @@ func (s *server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleCallback(w http.ResponseWriter, r *http.Request) {
 	sess, ret, err := s.finishLogin(r)
+	clearCookie(w, loginCookie)
 	if err != nil {
 		slog.Warn("login failed", "err", err)
 		http.Error(w, "login failed", http.StatusBadRequest)
 		return
 	}
-	clearCookie(w, loginCookie)
 	setSignedCookie(w, s.cfg.SessionKey, sessionCookie, sess, sessionTTL)
 	http.Redirect(w, r, ret, http.StatusFound)
 }
@@ -86,11 +91,19 @@ func (s *server) finishLogin(r *http.Request) (Session, string, error) {
 	if !readSignedCookie(r, s.cfg.SessionKey, loginCookie, &ls) {
 		return Session{}, "", errors.New("missing login cookie")
 	}
+	if !ls.Exp.After(s.now()) {
+		return Session{}, "", errors.New("login state expired")
+	}
 	q := r.URL.Query()
 	if ls.State == "" || q.Get("state") != ls.State {
 		return Session{}, "", errors.New("state mismatch")
 	}
-	tok, err := s.auth.oauth.Exchange(r.Context(), q.Get("code"), oauth2.VerifierOption(ls.Verifier))
+	if e := q.Get("error"); e != "" {
+		return Session{}, "", fmt.Errorf("idp error %s: %s", e, q.Get("error_description"))
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	tok, err := s.auth.oauth.Exchange(ctx, q.Get("code"), oauth2.VerifierOption(ls.Verifier))
 	if err != nil {
 		return Session{}, "", err
 	}
@@ -98,12 +111,15 @@ func (s *server) finishLogin(r *http.Request) (Session, string, error) {
 	if !ok {
 		return Session{}, "", errors.New("no id_token")
 	}
-	idt, err := s.auth.verifier.Verify(r.Context(), raw)
+	idt, err := s.auth.verifier.Verify(ctx, raw)
 	if err != nil {
 		return Session{}, "", err
 	}
 	if idt.Nonce != ls.Nonce {
 		return Session{}, "", errors.New("nonce mismatch")
+	}
+	if idt.Subject == "" {
+		return Session{}, "", errors.New("empty sub")
 	}
 	var c struct{ Name, Email string }
 	if err := idt.Claims(&c); err != nil {
