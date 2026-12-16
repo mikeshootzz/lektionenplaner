@@ -1,6 +1,6 @@
 module github.com/mikeshootzz/lektionenplaner/backend
 
-go 1.27.5
+go 1.27
 
 require (
 	github.com/coreos/go-oidc/v3 v3.22.0

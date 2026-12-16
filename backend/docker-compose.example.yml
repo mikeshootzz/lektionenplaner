@@ -2,20 +2,22 @@ services:
   lp-api:
     image: ghcr.io/mikeshootzz/lektionenplaner-backend:latest
     restart: unless-stopped
+    # lp-api.env holds the configuration, one VAR=value per line:
+    #   LP_ISSUER=https://id.example.com
+    #   LP_CLIENT_ID=change-me
+    #   LP_CLIENT_SECRET=change-me
+    #   LP_PUBLIC_URL=https://lp-api.example.com
+    #   LP_FRONTEND_ORIGIN=https://lektionenplaner.example.com
+    #   LP_DATA_KEY=change-me    # openssl rand -base64 32
+    #   LP_SESSION_KEY=change-me # openssl rand -base64 32
+    env_file: lp-api.env
     environment:
-      LP_ISSUER: https://id.example.com
-      LP_CLIENT_ID: change-me
-      LP_CLIENT_SECRET: change-me
-      LP_PUBLIC_URL: https://lp-api.example.com
-      LP_FRONTEND_ORIGIN: https://lektionenplaner.example.com
-      LP_DATA_KEY: change-me # openssl rand -base64 32
-      LP_SESSION_KEY: change-me # openssl rand -base64 32
       LP_DB_PATH: /data/lp.db
       LP_ADDR: ":8080"
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080" # reverse proxy on the same host
     volumes:
-      - lp-data:/data
+      - lp-data:/data # bind mount instead? chown 65532:65532 the directory first
 
 volumes:
   lp-data:

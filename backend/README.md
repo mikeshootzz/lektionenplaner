@@ -44,7 +44,10 @@ Create an OIDC client in Pocket ID:
 See `docker-compose.example.yml`. The image is
 `ghcr.io/mikeshootzz/lektionenplaner-backend`, built by
 `.github/workflows/backend.yml` on push to `main`. It runs as `nonroot` and
-keeps its database in the `/data` volume.
+keeps its database in the `/data` volume. Put the secrets in `lp-api.env` next
+to the compose file (`chmod 600`). The port is published on `127.0.0.1` only, for
+the reverse proxy on the same host. With a bind mount instead of the named volume,
+give the directory to the `nonroot` user first: `chown 65532:65532 ./data`.
 
 The reverse proxy in front must terminate TLS (cookies are `Secure`) and allow
 request bodies of at least 25 MB.

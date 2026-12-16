@@ -31,7 +31,14 @@ func main() {
 		log.Fatal("oidc discovery at ", cfg.Issuer, ": ", err)
 	}
 	s := &server{cfg: cfg, store: store, auth: auth, now: time.Now}
-	srv := &http.Server{Addr: cfg.Addr, Handler: s.routes(), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{
+		Addr:              cfg.Addr,
+		Handler:           s.routes(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       2 * time.Minute,
+		WriteTimeout:      2 * time.Minute,
+		IdleTimeout:       2 * time.Minute,
+	}
 
 	go func() {
 		slog.Info("listening", "addr", cfg.Addr)
