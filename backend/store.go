@@ -33,6 +33,15 @@ const schema = `CREATE TABLE IF NOT EXISTS plans (
   deleted    INTEGER NOT NULL DEFAULT 0,
   blob       BLOB,
   PRIMARY KEY (sub, id)
+);
+CREATE TABLE IF NOT EXISTS opds_tokens (sub TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS opds_books (
+  sub        TEXT NOT NULL,
+  id         TEXT NOT NULL,
+  title      TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  blob       BLOB NOT NULL,
+  PRIMARY KEY (sub, id)
 )`
 
 func openStore(path string, key []byte) (*Store, error) {
@@ -86,21 +95,34 @@ func (s *Store) Get(ctx context.Context, sub, id string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	n := s.gcm.NonceSize()
-	if len(blob) < n {
-		return nil, errors.New("corrupt blob")
-	}
-	return s.gcm.Open(nil, blob[:n], blob[n:], aad(sub, id))
+	return s.open(blob, aad(sub, id))
 }
 
 func aad(sub, id string) []byte { return []byte(sub + "\x00" + id) }
 
-func (s *Store) Put(ctx context.Context, sub, id, updatedAt string, plan []byte) (PlanMeta, bool, error) {
+// seal encrypts with a random nonce prepended.
+func (s *Store) seal(plain, aad []byte) ([]byte, error) {
 	nonce := make([]byte, s.gcm.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
+		return nil, err
+	}
+	return s.gcm.Seal(nonce, nonce, plain, aad), nil
+}
+
+func (s *Store) open(blob, aad []byte) ([]byte, error) {
+	n := s.gcm.NonceSize()
+	if len(blob) < n {
+		return nil, errors.New("corrupt blob")
+	}
+	return s.gcm.Open(nil, blob[:n], blob[n:], aad)
+}
+
+func (s *Store) Put(ctx context.Context, sub, id, updatedAt string, plan []byte) (PlanMeta, bool, error) {
+	blob, err := s.seal(plan, aad(sub, id))
+	if err != nil {
 		return PlanMeta{}, false, err
 	}
-	return s.write(ctx, sub, id, updatedAt, false, s.gcm.Seal(nonce, nonce, plan, aad(sub, id)))
+	return s.write(ctx, sub, id, updatedAt, false, blob)
 }
 
 func (s *Store) Delete(ctx context.Context, sub, id, at string) (PlanMeta, bool, error) {
