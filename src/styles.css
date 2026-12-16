@@ -777,3 +777,22 @@ main {
     padding-bottom: env(safe-area-inset-bottom);
   }
 }
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.account-name {
+  font-weight: 600;
+}
+
+.sync-status {
+  color: var(--muted);
+}
+
+.sync-status.error {
+  color: var(--accent-text);
+}

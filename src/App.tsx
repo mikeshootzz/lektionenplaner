@@ -21,6 +21,7 @@ export default function App() {
         onRemove={(id) => void editor.remove(id)}
         onImport={(file) => void editor.importFile(file)}
         onError={editor.setError}
+        sync={editor.sync}
       />
       {editor.error && (
         <div className="error" role="alert">
@@ -33,7 +34,11 @@ export default function App() {
       <main>
         <HeaderForm plan={current} dispatch={editor.dispatch} />
         <BlockList plan={current} dispatch={editor.dispatch} />
-        <p className="note">Pläne werden nur in diesem Browser gespeichert. „Als Datei speichern“ für ein Backup.</p>
+        <p className="note">
+          {editor.sync.status === 'off' || editor.sync.status === 'loggedOut'
+            ? 'Pläne werden nur in diesem Browser gespeichert. „Als Datei speichern“ für ein Backup.'
+            : 'Pläne werden mit deinem Konto synchronisiert.'}
+        </p>
       </main>
       {isAiSupported() && <ChatBubble onAccept={editor.createFrom} />}
     </div>

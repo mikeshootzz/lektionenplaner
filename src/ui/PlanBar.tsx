@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import type { Plan } from '../model/plan'
 import { serializePlan } from '../model/planFile'
 import { pdfFileName, renderPlanPdf } from '../pdf/render'
+import type { SyncHandle } from '../sync/useSync'
 import { download } from './download'
 import { ThemeToggle } from './ThemeToggle'
 import { planLabel } from './usePlanEditor'
@@ -15,6 +16,34 @@ interface Props {
   onRemove: (id: string) => void
   onImport: (file: File) => void
   onError: (message: string) => void
+  sync: SyncHandle
+}
+
+const STATUS_LABEL = {
+  syncing: 'Synchronisiere …',
+  synced: 'Synchronisiert',
+  offline: 'Offline',
+  error: 'Sync-Fehler',
+} as const
+
+function Account({ sync }: { sync: SyncHandle }) {
+  if (sync.status === 'off') return null
+  if (sync.status === 'loggedOut') {
+    return (
+      <div className="account">
+        <button onClick={sync.login}>Anmelden</button>
+      </div>
+    )
+  }
+  return (
+    <div className="account">
+      {sync.userName && <span className="account-name">{sync.userName}</span>}
+      <span className={`sync-status ${sync.status}`} role="status" title={sync.status === 'error' ? (sync.error ?? undefined) : undefined}>
+        {STATUS_LABEL[sync.status]}
+      </span>
+      <button onClick={() => void sync.logout()}>Abmelden</button>
+    </div>
+  )
 }
 
 const dateFormat = new Intl.DateTimeFormat('de-CH', { dateStyle: 'short' })
@@ -24,7 +53,7 @@ function formatDate(iso: string): string {
   return Number.isNaN(date.getTime()) ? '' : ` · ${dateFormat.format(date)}`
 }
 
-export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemove, onImport, onError }: Props) {
+export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemove, onImport, onError, sync }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
 
@@ -84,6 +113,7 @@ export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemov
           e.target.value = ''
         }}
       />
+      <Account sync={sync} />
       <ThemeToggle />
       <button className="primary pdf" onClick={exportPdf} disabled={busy}>
         {busy ? 'Erstelle…' : 'PDF erstellen'}
