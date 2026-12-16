@@ -3,6 +3,7 @@ import type { Plan } from '../model/plan'
 import { serializePlan } from '../model/planFile'
 import { pdfFileName, renderPlanPdf } from '../pdf/render'
 import { download } from './download'
+import { ThemeToggle } from './ThemeToggle'
 import { planLabel } from './usePlanEditor'
 
 interface Props {
@@ -83,6 +84,7 @@ export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemov
           e.target.value = ''
         }}
       />
+      <ThemeToggle />
       <button className="primary pdf" onClick={exportPdf} disabled={busy}>
         {busy ? 'Erstelle…' : 'PDF erstellen'}
       </button>

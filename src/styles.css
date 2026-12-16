@@ -1,16 +1,22 @@
 :root {
-  --ink: #1c1917;
-  --muted: #78716c;
-  --border: #e7e5e4;
-  --border-strong: #d6d3d1;
-  --surface: #fff;
-  --bg: #f6f4f1;
-  --accent: #c8102e;
-  --accent-dark: #a50d26;
-  --accent-soft: #fdecee;
+  /* follows the OS by default; ThemeToggle overrides via inline color-scheme */
+  color-scheme: light dark;
+  --ink: light-dark(#1c1917, #f5f5f4);
+  --muted: light-dark(#78716c, #a8a29e);
+  --faint: light-dark(#a8a29e, #6b635d);
+  --border: light-dark(#e7e5e4, #2e2a27);
+  --border-strong: light-dark(#d6d3d1, #44403c);
+  --surface: light-dark(#fff, #1f1c1a);
+  --surface-hover: light-dark(#fafaf9, #292524);
+  --bar: light-dark(rgb(255 255 255 / 0.85), rgb(31 28 26 / 0.85));
+  --bg: light-dark(#f6f4f1, #141211);
+  --accent: light-dark(#c8102e, #e11d48);
+  --accent-dark: light-dark(#a50d26, #be123c);
+  --accent-text: light-dark(#c8102e, #fb7185);
+  --accent-soft: light-dark(#fdecee, #3b1218);
   --radius: 12px;
-  --shadow: 0 1px 2px rgb(28 25 23 / 0.04), 0 2px 8px rgb(28 25 23 / 0.04);
-  --focus: 0 0 0 3px rgb(200 16 46 / 0.18);
+  --shadow: 0 1px 2px light-dark(rgb(28 25 23 / 0.04), rgb(0 0 0 / 0.3)), 0 2px 8px light-dark(rgb(28 25 23 / 0.04), rgb(0 0 0 / 0.2));
+  --focus: 0 0 0 3px light-dark(rgb(200 16 46 / 0.18), rgb(225 29 72 / 0.35));
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 15px;
   line-height: 1.45;
@@ -50,8 +56,8 @@ button {
 }
 
 button:hover {
-  background: #fafaf9;
-  border-color: #a8a29e;
+  background: var(--surface-hover);
+  border-color: var(--faint);
 }
 
 button:focus-visible {
@@ -95,13 +101,13 @@ select {
 
 input::placeholder,
 textarea::placeholder {
-  color: #a8a29e;
+  color: var(--faint);
 }
 
 input:hover,
 textarea:hover,
 select:hover {
-  border-color: #a8a29e;
+  border-color: var(--faint);
 }
 
 input:focus,
@@ -132,7 +138,7 @@ textarea {
   gap: 0.6rem;
   align-items: center;
   padding: 0.65rem max(1rem, env(safe-area-inset-right)) 0.65rem max(1rem, env(safe-area-inset-left));
-  background: rgb(255 255 255 / 0.85);
+  background: var(--bar);
   backdrop-filter: saturate(1.4) blur(12px);
   -webkit-backdrop-filter: saturate(1.4) blur(12px);
   border-bottom: 1px solid var(--border);
@@ -196,6 +202,13 @@ textarea {
   position: relative;
 }
 
+.theme-toggle {
+  width: 2.4rem;
+  padding: 0.45rem 0;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
 /* ---------- Layout ---------- */
 
 .error {
@@ -207,9 +220,9 @@ textarea {
   max-width: 1100px;
   padding: 0.7rem 1rem;
   background: var(--accent-soft);
-  border: 1px solid #f9c6cd;
+  border: 1px solid light-dark(#f9c6cd, #5c1a24);
   border-radius: var(--radius);
-  color: #8a0b20;
+  color: light-dark(#8a0b20, #fda4af);
 }
 
 .error button {
@@ -304,7 +317,7 @@ main {
   position: relative;
   z-index: 5;
   border-color: var(--accent);
-  box-shadow: 0 12px 32px rgb(28 25 23 / 0.18);
+  box-shadow: 0 12px 32px light-dark(rgb(28 25 23 / 0.18), rgb(0 0 0 / 0.5));
 }
 
 .handle {
@@ -319,7 +332,7 @@ main {
   padding: 0.25rem 0;
   font-size: 1.1rem;
   line-height: 1;
-  color: #a8a29e;
+  color: var(--faint);
 }
 
 .handle::before {
@@ -330,7 +343,7 @@ main {
   height: 1.75rem;
   border-radius: 50%;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -377,6 +390,7 @@ main {
   padding: 0.25rem;
   border: 1px solid var(--border);
   border-radius: 8px;
+  /* stays white in dark mode: sketches are drawn dark-on-transparent, like the PDF */
   background: #fff;
   cursor: pointer;
 }
@@ -394,23 +408,23 @@ main {
 .remove {
   border: 0;
   background: transparent;
-  color: #a8a29e;
+  color: var(--faint);
   padding: 0.4rem;
   border-radius: 8px;
 }
 
 .remove:hover {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .warning {
   margin: 0;
   padding: 0.4rem 0.6rem;
   font-size: 0.85rem;
-  color: #92400e;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
+  color: light-dark(#92400e, #fcd34d);
+  background: light-dark(#fffbeb, #2d2210);
+  border: 1px solid light-dark(#fde68a, #5c4413);
   border-radius: 8px;
 }
 
@@ -426,7 +440,7 @@ main {
 
 .add-block:hover {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
   background: var(--accent-soft);
 }
 
@@ -445,7 +459,7 @@ main {
   z-index: 100;
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--surface);
 }
 
 .drawio-bar {
@@ -507,11 +521,11 @@ main {
     /* too tall to pin on a phone; would eat a quarter of the screen while typing */
     position: static;
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr auto auto;
     grid-template-areas:
-      'brand pdf'
-      'select select'
-      'actions actions';
+      'brand theme pdf'
+      'select select select'
+      'actions actions actions';
     gap: 0.5rem;
     padding-top: max(0.6rem, env(safe-area-inset-top));
   }
@@ -522,6 +536,10 @@ main {
 
   .pdf {
     grid-area: pdf;
+  }
+
+  .theme-toggle {
+    grid-area: theme;
   }
 
   .plan-select {
