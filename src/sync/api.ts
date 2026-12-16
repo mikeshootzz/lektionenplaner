@@ -46,12 +46,21 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   return res
 }
 
+// Unreadable body (e.g. captive portal HTML with 200) counts as offline.
+async function readJson(res: Response): Promise<unknown> {
+  try {
+    return await res.json()
+  } catch {
+    throw new OfflineError()
+  }
+}
+
 function ensureOk(res: Response): void {
   if (!res.ok) throw new SyncHttpError(res.status)
 }
 
 async function writeResult(res: Response): Promise<WriteResult> {
-  if (res.status === 409) return { ok: false, current: (await res.json()) as RemoteMeta }
+  if (res.status === 409) return { ok: false, current: (await readJson(res)) as RemoteMeta }
   ensureOk(res)
   return { ok: true }
 }
@@ -59,13 +68,15 @@ async function writeResult(res: Response): Promise<WriteResult> {
 export async function getMe(): Promise<{ sub: string; name: string }> {
   const res = await request('/api/me')
   ensureOk(res)
-  return res.json()
+  return (await readJson(res)) as { sub: string; name: string }
 }
 
 export async function listRemote(): Promise<RemoteMeta[]> {
   const res = await request('/api/plans')
   ensureOk(res)
-  return res.json()
+  const body = await readJson(res)
+  if (!Array.isArray(body)) throw new OfflineError()
+  return body as RemoteMeta[]
 }
 
 export async function getRemote(id: string): Promise<Plan | null> {

@@ -81,6 +81,19 @@ describe('api', () => {
     expect(e.status).toBe(404)
   })
 
+  it('unreadable bodies count as offline', async () => {
+    fetchMock.mockResolvedValueOnce(res(200, '<html>portal</html>'))
+    await expect(listRemote()).rejects.toBeInstanceOf(OfflineError)
+    fetchMock.mockResolvedValueOnce(res(200, { not: 'array' }))
+    await expect(listRemote()).rejects.toBeInstanceOf(OfflineError)
+    fetchMock.mockResolvedValueOnce(res(200, '<html>'))
+    await expect(getMe()).rejects.toBeInstanceOf(OfflineError)
+    fetchMock.mockResolvedValueOnce(res(409, 'nope'))
+    await expect(putRemote(createPlan())).rejects.toBeInstanceOf(OfflineError)
+    fetchMock.mockResolvedValueOnce(res(409, 'nope'))
+    await expect(deleteRemote('a', 't')).rejects.toBeInstanceOf(OfflineError)
+  })
+
   it('getMe and listRemote parse json', async () => {
     fetchMock.mockResolvedValueOnce(res(200, { sub: 's', name: 'n' }))
     expect(await getMe()).toEqual({ sub: 's', name: 'n' })
