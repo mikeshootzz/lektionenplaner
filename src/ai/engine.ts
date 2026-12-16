@@ -16,6 +16,18 @@ export async function loadEngine(onProgress: (p: InitProgressReport) => void): P
   return webllm.CreateMLCEngine(MODEL_ID, { initProgressCallback: onProgress })
 }
 
+/** Whether the model files are already stored in this browser. */
+export async function isModelCached(): Promise<boolean> {
+  const webllm = await import('@mlc-ai/web-llm')
+  return webllm.hasModelInCache(MODEL_ID)
+}
+
+/** Removes the model files from this browser's cache. Plans (IndexedDB) are not affected. */
+export async function deleteModel(): Promise<void> {
+  const webllm = await import('@mlc-ai/web-llm')
+  await webllm.deleteModelAllInfoInCache(MODEL_ID)
+}
+
 type Engine = Pick<MLCEngineInterface, 'chat' | 'interruptGenerate'>
 
 const aborted = () => new GenerateError('Abgebrochen.')

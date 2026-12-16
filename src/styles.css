@@ -665,6 +665,15 @@ main {
   border-bottom: 1px solid var(--border);
 }
 
+.chat-delete {
+  margin-left: auto;
+  border: 0;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .chat-close {
   border: 0;
   padding: 0.3rem 0.55rem;

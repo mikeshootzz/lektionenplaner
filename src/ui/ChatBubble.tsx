@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { generatePlan, hasWebGPU, loadEngine, type ChatTurn } from '../ai/engine'
+import { deleteModel, generatePlan, hasWebGPU, isModelCached, loadEngine, type ChatTurn } from '../ai/engine'
 import type { GeneratedPlan } from '../ai/generated'
 
 type Message = ChatTurn | { role: 'error'; text: string }
@@ -30,6 +30,7 @@ export function ChatBubble({ onAccept }: { onAccept: (g: GeneratedPlan) => Promi
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const [cached, setCached] = useState(false)
   const engine = useRef<Engine | null>(null)
   const controller = useRef<AbortController | null>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -53,12 +54,31 @@ export function ChatBubble({ onAccept }: { onAccept: (g: GeneratedPlan) => Promi
     if (list.current) list.current.scrollTop = list.current.scrollHeight
   }, [messages, busy])
 
+  useEffect(() => {
+    if (open && hasWebGPU()) void isModelCached().then(setCached, () => setCached(false))
+  }, [open])
+
+  async function removeModel() {
+    if (!window.confirm('KI-Modell (~3 GB) von diesem Gerät löschen? Deine Pläne bleiben erhalten.')) return
+    controller.current?.abort()
+    try {
+      await engine.current?.unload()
+      engine.current = null
+      setLoadState('idle')
+      await deleteModel()
+      setCached(false)
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   async function load() {
     setLoadState('loading')
     setLoadError(null)
     try {
       engine.current = await loadEngine((p) => setProgress({ progress: p.progress, text: p.text }))
       setLoadState('ready')
+      setCached(true)
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : String(e))
       setLoadState('idle')
@@ -124,6 +144,11 @@ export function ChatBubble({ onAccept }: { onAccept: (g: GeneratedPlan) => Promi
     >
       <header className="chat-head">
         <strong>KI-Assistent</strong>
+        {cached && loadState !== 'loading' && (
+          <button className="chat-delete" onClick={() => void removeModel()}>
+            Modell löschen
+          </button>
+        )}
         <button className="chat-close" aria-label="KI-Assistent schliessen" onClick={close}>
           ✕
         </button>

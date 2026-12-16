@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { generatePlan, hasWebGPU, loadEngine } from '../ai/engine'
+import { deleteModel, generatePlan, hasWebGPU, isModelCached, loadEngine } from '../ai/engine'
 import { GenerateError, type GeneratedPlan } from '../ai/generated'
 import { ChatBubble } from './ChatBubble'
 
@@ -8,6 +8,8 @@ vi.mock('../ai/engine', () => ({
   hasWebGPU: vi.fn(),
   loadEngine: vi.fn(),
   generatePlan: vi.fn(),
+  isModelCached: vi.fn(),
+  deleteModel: vi.fn(),
 }))
 
 const plan: GeneratedPlan = {
@@ -21,15 +23,20 @@ const plan: GeneratedPlan = {
   ],
 }
 
+const unloadEngine = vi.fn()
+
 beforeEach(() => {
   vi.mocked(hasWebGPU).mockReturnValue(true)
-  vi.mocked(loadEngine).mockResolvedValue({} as Awaited<ReturnType<typeof loadEngine>>)
+  vi.mocked(loadEngine).mockResolvedValue({ unload: unloadEngine } as unknown as Awaited<ReturnType<typeof loadEngine>>)
+  vi.mocked(isModelCached).mockResolvedValue(false)
+  vi.mocked(deleteModel).mockResolvedValue()
   vi.mocked(generatePlan).mockResolvedValue(plan)
 })
 
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.restoreAllMocks()
 })
 
 async function openAndLoad() {
@@ -169,5 +176,40 @@ describe('ChatBubble', () => {
     send(box, 'A')
     fireEvent.click(screen.getByLabelText('KI-Assistent schliessen'))
     expect(vi.mocked(generatePlan).mock.calls[0][2]!.aborted).toBe(true)
+  })
+
+  test('no delete button while the model is not on the device', async () => {
+    render(<ChatBubble onAccept={vi.fn()} />)
+    fireEvent.click(screen.getByLabelText('KI-Assistent öffnen'))
+    await waitFor(() => expect(isModelCached).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: 'Modell löschen' })).toBeNull()
+  })
+
+  test('a cached model can be deleted after confirming', async () => {
+    vi.mocked(isModelCached).mockResolvedValue(true)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<ChatBubble onAccept={vi.fn()} />)
+    await openAndLoad()
+    fireEvent.click(await screen.findByRole('button', { name: 'Modell löschen' }))
+    expect(confirm.mock.calls[0][0]).toContain('Deine Pläne bleiben erhalten')
+    await waitFor(() => expect(deleteModel).toHaveBeenCalled())
+    expect(unloadEngine).toHaveBeenCalled()
+    await screen.findByRole('button', { name: 'Modell laden' })
+    expect(screen.queryByRole('button', { name: 'Modell löschen' })).toBeNull()
+  })
+
+  test('cancelling the confirmation keeps the model', async () => {
+    vi.mocked(isModelCached).mockResolvedValue(true)
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(<ChatBubble onAccept={vi.fn()} />)
+    fireEvent.click(screen.getByLabelText('KI-Assistent öffnen'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Modell löschen' }))
+    expect(deleteModel).not.toHaveBeenCalled()
+  })
+
+  test('the delete button appears once the model has been loaded', async () => {
+    render(<ChatBubble onAccept={vi.fn()} />)
+    await openAndLoad()
+    await screen.findByRole('button', { name: 'Modell löschen' })
   })
 })
