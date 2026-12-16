@@ -49,8 +49,11 @@ export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemov
 
   return (
     <header className="plan-bar">
-      <strong className="brand">Lektionenplaner</strong>
-      <select value={current.id} onChange={(e) => onOpen(e.target.value)} aria-label="Plan auswählen">
+      <strong className="brand">
+        <span className="brand-mark" aria-hidden="true">L</span>
+        Lektionenplaner
+      </strong>
+      <select className="plan-select" value={current.id} onChange={(e) => onOpen(e.target.value)} aria-label="Plan auswählen">
         {plans.map((p) => (
           <option key={p.id} value={p.id}>
             {planLabel(p)}
@@ -58,12 +61,17 @@ export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemov
           </option>
         ))}
       </select>
-      <button onClick={onCreate}>Neu</button>
-      <button onClick={onDuplicate}>Duplizieren</button>
-      <button onClick={() => onRemove(current.id)}>Löschen</button>
-      <span className="spacer" />
-      <button onClick={exportJson}>Als Datei speichern</button>
-      <button onClick={() => fileInput.current?.click()}>Datei öffnen</button>
+      <div className="plan-actions">
+        <div className="btn-group">
+          <button onClick={onCreate}>Neu</button>
+          <button onClick={onDuplicate}>Duplizieren</button>
+          <button onClick={() => onRemove(current.id)}>Löschen</button>
+        </div>
+        <div className="btn-group">
+          <button onClick={exportJson}>Als Datei speichern</button>
+          <button onClick={() => fileInput.current?.click()}>Datei öffnen</button>
+        </div>
+      </div>
       <input
         ref={fileInput}
         type="file"
@@ -75,7 +83,7 @@ export function PlanBar({ plans, current, onOpen, onCreate, onDuplicate, onRemov
           e.target.value = ''
         }}
       />
-      <button className="primary" onClick={exportPdf} disabled={busy}>
+      <button className="primary pdf" onClick={exportPdf} disabled={busy}>
         {busy ? 'Erstelle…' : 'PDF erstellen'}
       </button>
     </header>
