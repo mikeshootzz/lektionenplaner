@@ -525,7 +525,8 @@ main {
     grid-template-areas:
       'brand theme pdf'
       'select select select'
-      'actions actions actions';
+      'actions actions actions'
+      'account account account';
     gap: 0.5rem;
     padding-top: max(0.6rem, env(safe-area-inset-top));
   }
@@ -546,6 +547,10 @@ main {
     grid-area: select;
     min-width: 0;
     width: 100%;
+  }
+
+  .account {
+    grid-area: account;
   }
 
   .plan-actions {
@@ -782,6 +787,8 @@ main {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
   font-size: 13px;
 }
 

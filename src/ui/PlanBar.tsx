@@ -31,7 +31,7 @@ function Account({ sync }: { sync: SyncHandle }) {
   if (sync.status === 'loggedOut') {
     return (
       <div className="account">
-        <button onClick={sync.login}>Anmelden</button>
+        <button onClick={() => sync.login()}>Anmelden</button>
       </div>
     )
   }
