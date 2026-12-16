@@ -43,6 +43,14 @@ export function createPlan(): Plan {
   }
 }
 
+export function isStarterPlan(plan: Plan): boolean {
+  if (plan.thema !== '' || plan.ortDatumZeit !== '' || plan.dauer !== null) return false
+  if (plan.zielsetzung !== '' || plan.teilnehmer !== '' || plan.material !== '') return false
+  if (plan.blocks.length !== 1) return false
+  const b = plan.blocks[0]
+  return b.minutes === null && b.title === '' && b.ablauf === '' && b.hinweise === '' && b.drawing === null
+}
+
 export function formatMinutes(minutes: number | null): string {
   return minutes === null ? '' : `${minutes}'`
 }

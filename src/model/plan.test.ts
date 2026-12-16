@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { autoDauer, createBlock, createPlan, effectiveDauer, parseAblauf } from './plan'
+import { autoDauer, createBlock, createPlan, effectiveDauer, isStarterPlan, parseAblauf } from './plan'
 
 function planWithMinutes(minutes: (number | null)[]) {
   const plan = createPlan()
@@ -44,5 +44,28 @@ describe('parseAblauf', () => {
       { bullet: true, text: 'Motivation' },
       { bullet: false, text: '' },
     ])
+  })
+})
+
+describe('isStarterPlan', () => {
+  test('true for fresh plan, ignores id/updatedAt', () => {
+    const p = createPlan()
+    p.id = 'other'
+    p.updatedAt = '2020-01-01T00:00:00.000Z'
+    expect(isStarterPlan(p)).toBe(true)
+  })
+
+  const mutations: [string, (p: ReturnType<typeof createPlan>) => void][] = [
+    ['thema', (p) => { p.thema = 'x' }],
+    ['ablauf', (p) => { p.blocks[0].ablauf = 'x' }],
+    ['minutes', (p) => { p.blocks[0].minutes = 5 }],
+    ['second block', (p) => { p.blocks.push(createBlock()) }],
+    ['dauer', (p) => { p.dauer = '45' }],
+    ['drawing', (p) => { p.blocks[0].drawing = 'data:image/png;base64,AA' }],
+  ]
+  test.each(mutations)('false after changing %s', (_name, mutate) => {
+    const p = createPlan()
+    mutate(p)
+    expect(isStarterPlan(p)).toBe(false)
   })
 })

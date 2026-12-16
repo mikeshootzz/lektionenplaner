@@ -34,7 +34,7 @@ function parseBlock(raw: unknown): Block {
   }
 }
 
-export function parsePlanFile(text: string): Plan {
+export function parsePlanFile(text: string, options: { keepId?: boolean } = {}): Plan {
   let data: unknown
   try {
     data = JSON.parse(text)
@@ -46,11 +46,12 @@ export function parsePlanFile(text: string): Plan {
   if (p.schemaVersion !== 1 || !Array.isArray(p.blocks)) throw new PlanFileError()
   const dauer = p.dauer ?? null
   if (dauer !== null && typeof dauer !== 'string') throw new PlanFileError()
+  const validUpdatedAt = typeof p.updatedAt === 'string' && !Number.isNaN(Date.parse(p.updatedAt))
+  if (options.keepId && (typeof p.id !== 'string' || !p.id || !validUpdatedAt)) throw new PlanFileError()
   return {
     schemaVersion: 1,
-    id: newId(),
-    updatedAt:
-      typeof p.updatedAt === 'string' && !Number.isNaN(Date.parse(p.updatedAt)) ? p.updatedAt : new Date().toISOString(),
+    id: options.keepId ? (p.id as string) : newId(),
+    updatedAt: validUpdatedAt ? (p.updatedAt as string) : new Date().toISOString(),
     thema: str(p.thema),
     ortDatumZeit: str(p.ortDatumZeit),
     dauer,

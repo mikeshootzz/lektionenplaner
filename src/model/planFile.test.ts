@@ -35,3 +35,21 @@ test.each(['', 'gestern', '05.12.2026'])('replaces invalid updatedAt %j with a v
   const parsed = parsePlanFile(JSON.stringify({ schemaVersion: 1, updatedAt, blocks: [] }))
   expect(Number.isNaN(Date.parse(parsed.updatedAt))).toBe(false)
 })
+
+describe('keepId', () => {
+  test('keeps id and updatedAt', () => {
+    const plan = createPlan()
+    plan.updatedAt = '2024-05-06T07:08:09.000Z'
+    const parsed = parsePlanFile(serializePlan(plan), { keepId: true })
+    expect(parsed.id).toBe(plan.id)
+    expect(parsed.updatedAt).toBe(plan.updatedAt)
+  })
+
+  test('throws on missing id or bad updatedAt', () => {
+    const noId: Record<string, unknown> = { ...createPlan() }
+    delete noId.id
+    expect(() => parsePlanFile(JSON.stringify(noId), { keepId: true })).toThrow(PlanFileError)
+    const badDate = { ...createPlan(), updatedAt: 'nope' }
+    expect(() => parsePlanFile(JSON.stringify(badDate), { keepId: true })).toThrow(PlanFileError)
+  })
+})
