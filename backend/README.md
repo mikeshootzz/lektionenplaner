@@ -52,6 +52,14 @@ give the directory to the `nonroot` user first: `chown 65532:65532 ./data`.
 The reverse proxy in front must terminate TLS (cookies are `Secure`) and allow
 request bodies of at least 25 MB.
 
+## E-reader feed (OPDS)
+
+"An E-Reader senden" in the app uploads the current plan's PDF. The e-reader reads them from a per-user OPDS feed at `LP_PUBLIC_URL/opds/<token>`.
+
+- Copy the URL from the account menu ("E-Reader-Link kopieren") and add it as an OPDS catalog on the e-reader.
+- The token is the only protection: anyone with the URL can read the feed. "Neuen E-Reader-Link erstellen" replaces it; the old URL then returns 404.
+- The token appears in reverse proxy access logs. Exclude `/opds/` from logging if others can read them.
+
 ## Development
 
 ```sh

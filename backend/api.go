@@ -36,6 +36,11 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/plans/{id}", s.authed(s.handleGet))
 	mux.HandleFunc("PUT /api/plans/{id}", s.authed(s.handlePut))
 	mux.HandleFunc("DELETE /api/plans/{id}", s.authed(s.handleDelete))
+	mux.HandleFunc("GET /api/opds/token", s.authed(s.handleFeedToken))
+	mux.HandleFunc("POST /api/opds/token", s.authed(s.handleRotateToken))
+	mux.HandleFunc("PUT /api/opds/{id}", s.authed(s.handlePutBook))
+	mux.HandleFunc("GET /opds/{token}", s.handleFeed)
+	mux.HandleFunc("GET /opds/{token}/{file}", s.handleBook)
 	return s.cors(mux)
 }
 
@@ -143,14 +148,8 @@ func (s *server) handlePut(w http.ResponseWriter, r *http.Request, sess Session)
 		http.Error(w, "id too long", http.StatusBadRequest)
 		return
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
-	if err != nil {
-		var mbe *http.MaxBytesError
-		if errors.As(err, &mbe) {
-			http.Error(w, "too large", http.StatusRequestEntityTooLarge)
-		} else {
-			http.Error(w, "bad request", http.StatusBadRequest)
-		}
+	body, ok := readBody(w, r)
+	if !ok {
 		return
 	}
 	var p struct {
@@ -164,6 +163,21 @@ func (s *server) handlePut(w http.ResponseWriter, r *http.Request, sess Session)
 	}
 	cur, ok, err := s.store.Put(r.Context(), sess.Sub, id, p.UpdatedAt, body)
 	s.finish(w, cur, ok, err)
+}
+
+// readBody reads at most maxBody bytes, answering 413/400 itself on failure.
+func readBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if err != nil {
+		var mbe *http.MaxBytesError
+		if errors.As(err, &mbe) {
+			http.Error(w, "too large", http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "bad request", http.StatusBadRequest)
+		}
+		return nil, false
+	}
+	return body, true
 }
 
 func (s *server) handleDelete(w http.ResponseWriter, r *http.Request, sess Session) {
