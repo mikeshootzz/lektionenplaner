@@ -1,9 +1,24 @@
 import { beforeEach, describe, expect, test } from 'vitest'
 import { createPlan } from '../model/plan'
-import { clearPlans, deletePlan, getLastOpenId, getPlan, listPlans, savePlan, setLastOpenId } from './planStore'
+import {
+  clearPlans,
+  clearTombstones,
+  deletePlan,
+  deleteTombstone,
+  getLastOpenId,
+  getPlan,
+  getSyncSub,
+  listPlans,
+  listTombstones,
+  savePlan,
+  saveTombstone,
+  setLastOpenId,
+  setSyncSub,
+} from './planStore'
 
 beforeEach(async () => {
   await clearPlans()
+  await clearTombstones()
   localStorage.clear()
 })
 
@@ -35,5 +50,21 @@ describe('planStore', () => {
     expect(getLastOpenId()).toBeNull()
     setLastOpenId('abc')
     expect(getLastOpenId()).toBe('abc')
+  })
+
+  test('tombstones round-trip', async () => {
+    await saveTombstone({ id: 'a', deletedAt: '2026-01-01T00:00:00.000Z' })
+    await saveTombstone({ id: 'b', deletedAt: '2026-01-02T00:00:00.000Z' })
+    expect((await listTombstones()).map((t) => t.id).sort()).toEqual(['a', 'b'])
+    await deleteTombstone('a')
+    expect((await listTombstones()).map((t) => t.id)).toEqual(['b'])
+    await clearTombstones()
+    expect(await listTombstones()).toEqual([])
+  })
+
+  test('remembers sync sub', () => {
+    expect(getSyncSub()).toBeNull()
+    setSyncSub('sub-1')
+    expect(getSyncSub()).toBe('sub-1')
   })
 })
