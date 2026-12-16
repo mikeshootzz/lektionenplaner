@@ -5,3 +5,6 @@ out/
 .superpowers/
 *.tsbuildinfo
 /backend/backend
+*.local
+/backend/docker-compose.local.yml
+/backend/local.env
